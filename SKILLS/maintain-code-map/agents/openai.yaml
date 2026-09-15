@@ -1,6 +1,4 @@
 interface:
   display_name: "Maintain Code Map"
-  short_description: "Generate or refresh JSON, Markdown, HTML, and lock maps."
-  default_prompt: "Use $maintain-code-map to generate or refresh the repository code map and validate its lock."
-policy:
-  allow_implicit_invocation: true
+  short_description: "Source-backed maps, impact paths, and interactive HTML"
+  default_prompt: "Use $maintain-code-map to check freshness, refresh the repository map, and report source evidence and analysis limits."

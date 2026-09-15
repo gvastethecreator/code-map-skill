@@ -12,6 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "SKILLS" / "maintain-code-map"
 REQUIRED = [
     SKILL / "SKILL.md",
+    SKILL / "requirements.txt",
+    SKILL / "scripts" / "codemap_analysis.py",
+    SKILL / "scripts" / "codemap_artifacts.py",
+    SKILL / "scripts" / "codemap_inventory.py",
+    SKILL / "scripts" / "codemap_model.py",
+    SKILL / "scripts" / "codemap_publish.py",
+
     SKILL / "agents" / "openai.yaml",
     SKILL / "assets" / "codemap-template.html",
     SKILL / "references" / "artifact-contract.md",

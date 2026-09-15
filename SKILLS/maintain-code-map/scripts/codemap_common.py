@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import html
 import importlib.util
 import json
@@ -11,8 +10,6 @@ from pathlib import Path, PurePosixPath
 import sys
 from typing import Any
 
-
-ALGORITHM = "sha256-path-content-v2"
 
 LANGUAGE_EXTENSIONS = {
     ".c",
@@ -29,6 +26,8 @@ LANGUAGE_EXTENSIONS = {
     ".jsx",
     ".kt",
     ".mjs",
+    ".mts",
+    ".cts",
     ".php",
     ".ps1",
     ".py",
@@ -63,55 +62,6 @@ MANIFEST_FILENAMES = {
     "requirements.txt",
 }
 
-BINARY_EXTENSIONS = {
-    ".7z",
-    ".a",
-    ".ai",
-    ".bin",
-    ".bmp",
-    ".bz2",
-    ".class",
-    ".dat",
-    ".db",
-    ".dll",
-    ".dylib",
-    ".eot",
-    ".exe",
-    ".gif",
-    ".gz",
-    ".ico",
-    ".jpeg",
-    ".jpg",
-    ".lib",
-    ".mp3",
-    ".mp4",
-    ".mov",
-    ".o",
-    ".ogg",
-    ".otf",
-    ".pdb",
-    ".pdf",
-    ".png",
-    ".psd",
-    ".pyc",
-    ".pyo",
-    ".rar",
-    ".so",
-    ".sqlite",
-    ".tar",
-    ".tif",
-    ".tiff",
-    ".ttf",
-    ".wasm",
-    ".wav",
-    ".webm",
-    ".webp",
-    ".woff",
-    ".woff2",
-    ".zip",
-}
-
-
 class CodemapError(RuntimeError):
     pass
 
@@ -129,48 +79,6 @@ def is_analysis_path(relative: str) -> bool:
     if name in MANIFEST_FILENAMES:
         return True
     return is_skill_doc(relative)
-
-
-def select_analysis_files(tracked: list[str]) -> tuple[list[str], bool]:
-    selected = [path for path in tracked if is_analysis_path(path)]
-    if selected:
-        return selected, False
-    fallback = [path for path in tracked if PurePosixPath(path).suffix.lower() in TEXT_EXTENSIONS]
-    return fallback, True
-
-
-def is_binary_file(path: Path, relative: str) -> bool:
-    suffix = PurePosixPath(relative).suffix.lower()
-    if suffix in BINARY_EXTENSIONS:
-        return True
-    if suffix in TEXT_EXTENSIONS or suffix in LANGUAGE_EXTENSIONS:
-        return False
-    try:
-        with path.open("rb") as handle:
-            return b"\0" in handle.read(8192)
-    except OSError:
-        return False
-
-
-def module_fingerprint(repo: Path, files: list[str]) -> str:
-    digest = hashlib.sha256()
-    digest.update(f"{ALGORITHM}\0".encode())
-    for relative in sorted(files):
-        digest.update(relative.encode("utf-8", errors="surrogateescape"))
-        digest.update(b"\0")
-        path = repo / Path(*PurePosixPath(relative).parts)
-        if not path.is_file():
-            digest.update(b"MISSING")
-        elif is_binary_file(path, relative):
-            digest.update(b"BIN")
-            digest.update(str(path.stat().st_size).encode())
-        else:
-            content = path.read_bytes()
-            digest.update(str(len(content)).encode())
-            digest.update(b"\0")
-            digest.update(content)
-        digest.update(b"\0")
-    return digest.hexdigest()
 
 
 def default_template_path() -> Path:

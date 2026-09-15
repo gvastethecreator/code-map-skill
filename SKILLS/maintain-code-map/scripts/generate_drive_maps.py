@@ -8,7 +8,6 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 from typing import Any
@@ -136,7 +135,12 @@ def cleanup_staging(repo: Path, staging: Path) -> None:
     if resolved.parent != codemap_root or not resolved.name.startswith(".batch-staging-"):
         raise RuntimeError(f"refusing to clean unexpected staging path: {resolved}")
     if resolved.exists():
-        shutil.rmtree(resolved)
+        allowed = set(CODEMAP_ARTIFACTS) | {name + ".tmp" for name in CODEMAP_ARTIFACTS}
+        if any(path.name not in allowed or not path.is_file() or path.is_symlink() for path in resolved.iterdir()):
+            return  # Preserve unexpected contents for inspection.
+        for path in resolved.iterdir():
+            path.unlink()
+        resolved.rmdir()
     try:
         codemap_root.rmdir()
         codemap_root.parent.rmdir()
@@ -179,7 +183,7 @@ def publish_repo(repo: Path, refresh_stale: bool, rerender_existing: bool) -> di
     if all((codemap_root / name).is_file() for name in artifacts):
         try:
             freshness = tool.status_report(repo)
-        except CodemapError as error:
+        except (CodemapError, OSError, ValueError, KeyError, TypeError) as error:
             return {
                 "repo": str(repo),
                 "status": "blocked",
@@ -197,8 +201,8 @@ def publish_repo(repo: Path, refresh_stale: bool, rerender_existing: bool) -> di
                 }
         else:
             try:
-                validation = tool.validate_directory(repo, codemap_root, require_html=True)
-            except CodemapError as error:
+                validation = tool.validate_directory(repo, codemap_root)
+            except (CodemapError, OSError, ValueError, KeyError, TypeError) as error:
                 if not refresh_stale:
                     return {
                         "repo": str(repo),
@@ -223,7 +227,7 @@ def publish_repo(repo: Path, refresh_stale: bool, rerender_existing: bool) -> di
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     try:
         result = tool.build_and_publish(repo, generated_at=generated_at, staging=staging, publish=True)
-    except CodemapError as error:
+    except (CodemapError, OSError, ValueError, KeyError, TypeError) as error:
         cleanup_staging(repo, staging_path)
         return {"repo": str(repo), "status": "blocked", "stage": "build", "error": failure_message(error)}
     return {

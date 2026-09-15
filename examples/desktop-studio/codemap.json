@@ -1,4 +1,124 @@
 {
+  "schema_version": 2,
+  "example": true,
+  "hierarchy": [
+    {
+      "id": ".",
+      "parent": null,
+      "children": [
+        {
+          "kind": "group",
+          "id": "External"
+        },
+        {
+          "kind": "group",
+          "id": "sidecar"
+        },
+        {
+          "kind": "group",
+          "id": "src"
+        }
+      ]
+    },
+    {
+      "id": "External",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "node",
+          "id": "os-fs"
+        }
+      ]
+    },
+    {
+      "id": "sidecar",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "sidecar/ffmpeg"
+        }
+      ]
+    },
+    {
+      "id": "sidecar/ffmpeg",
+      "parent": "sidecar",
+      "children": [
+        {
+          "kind": "node",
+          "id": "ffmpeg-sidecar"
+        }
+      ]
+    },
+    {
+      "id": "src",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "src/main"
+        },
+        {
+          "kind": "group",
+          "id": "src/preload"
+        },
+        {
+          "kind": "group",
+          "id": "src/renderer"
+        }
+      ]
+    },
+    {
+      "id": "src/main",
+      "parent": "src",
+      "children": [
+        {
+          "kind": "node",
+          "id": "electron-main"
+        },
+        {
+          "kind": "node",
+          "id": "ipc-router"
+        },
+        {
+          "kind": "node",
+          "id": "user-store"
+        }
+      ]
+    },
+    {
+      "id": "src/preload",
+      "parent": "src",
+      "children": [
+        {
+          "kind": "node",
+          "id": "preload"
+        }
+      ]
+    },
+    {
+      "id": "src/renderer",
+      "parent": "src",
+      "children": [
+        {
+          "kind": "node",
+          "id": "renderer"
+        },
+        {
+          "kind": "node",
+          "id": "timeline"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "status": "illustrative",
+    "analyzed_files": 0,
+    "included_files": 8,
+    "unresolved_references": [],
+    "omitted_untracked": [],
+    "excluded": []
+  },
   "generated_at": "2026-08-16T22:00:00Z",
   "generated_from_commit": "0000000000000000000000000000000000000000",
   "scope": [
@@ -40,14 +160,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/index.ts",
             "symbol": "createWindow"
           }
         ]
-      }
+      },
+      "parent": "src/main"
     },
     {
       "id": "ffmpeg-sidecar",
@@ -66,14 +187,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "sidecar/ffmpeg/run.ts",
             "symbol": "exportClip"
           }
         ]
-      }
+      },
+      "parent": "sidecar/ffmpeg"
     },
     {
       "id": "ipc-router",
@@ -97,14 +219,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/ipc.ts",
             "symbol": "registerIpc"
           }
         ]
-      }
+      },
+      "parent": "src/main"
     },
     {
       "id": "os-fs",
@@ -123,14 +246,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/fs.ts",
             "symbol": "readFile"
           }
         ]
-      }
+      },
+      "parent": "External"
     },
     {
       "id": "preload",
@@ -154,14 +278,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/preload/index.ts",
             "symbol": "exposeApi"
           }
         ]
-      }
+      },
+      "parent": "src/preload"
     },
     {
       "id": "renderer",
@@ -188,14 +313,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/renderer/app.tsx",
             "symbol": "App"
           }
         ]
-      }
+      },
+      "parent": "src/renderer"
     },
     {
       "id": "timeline",
@@ -214,14 +340,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/renderer/timeline.tsx",
             "symbol": "TimelineView"
           }
         ]
-      }
+      },
+      "parent": "src/renderer"
     },
     {
       "id": "user-store",
@@ -244,14 +371,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/store.ts",
             "symbol": "readProject"
           }
         ]
-      }
+      },
+      "parent": "src/main"
     }
   ],
   "edges": [
@@ -260,7 +388,7 @@
       "to": "ffmpeg-sidecar",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/export.ts",
@@ -274,7 +402,7 @@
       "to": "os-fs",
       "type": "reads",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/fs.ts",
@@ -288,7 +416,7 @@
       "to": "user-store",
       "type": "writes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/store.ts",
@@ -302,7 +430,7 @@
       "to": "electron-main",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/main/ipc.ts",
@@ -316,7 +444,7 @@
       "to": "ipc-router",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/preload/index.ts",
@@ -330,7 +458,7 @@
       "to": "preload",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/renderer/desktop.ts",
@@ -344,7 +472,7 @@
       "to": "timeline",
       "type": "imports",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/renderer/app.tsx",
@@ -358,7 +486,7 @@
       "to": "user-store",
       "type": "reads",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/renderer/project.ts",

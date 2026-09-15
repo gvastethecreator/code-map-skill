@@ -11,7 +11,7 @@
 
 [Site](https://gvastethecreator.github.io/code-map-skill/) · [Install](#install) · [Examples](#examples) · [Use it when](#use-it-when) · [Contributing](CONTRIBUTING.md)
 
-Agents read Markdown first. Humans open the HTML map. The lock records module fingerprints so a later agent can tell whether the map is stale before it edits product code.
+Agents read Markdown first. Humans open the HTML map. The lock records source and analyzer fingerprints so a later agent can tell whether the map is stale before it edits product code.
 
 The live site is [gvastethecreator.github.io/code-map-skill](https://gvastethecreator.github.io/code-map-skill/). GitHub Pages serves the `docs/` folder from `main`.
 
@@ -46,8 +46,10 @@ Source JSON lives in [`examples/`](examples/). HTML copies live in [`docs/exampl
 
 ```powershell
 python scripts/build_examples.py
-node scripts/capture_examples.cjs
+node scripts/capture_examples.cjs --output-dir .scratch/screenshots/codemap-gallery
 ```
+
+Review the captured PNGs, then copy the approved gallery images into `docs/examples/`. Captures use the actual controls and layout.
 
 ## Use it when
 
@@ -57,6 +59,17 @@ node scripts/capture_examples.cjs
 - You need callers, callees, and impact for one module before touching it.
 
 Do not use it to invent architecture from folder names. Unproven relationships stay `unknown`. Do not edit product code while generating the map.
+
+## What it provides
+
+- Source spans and resolved targets from syntax parsers, with explicit coverage gaps.
+- Tracked and nonignored untracked inventory, without staging source files.
+- Transitive impact paths, related tests with reasons, and source-backed call paths.
+- A complete JSON graph with a paged HTML hierarchy, global search, and evidence inspection.
+- Smooth, interruptible camera movement; keyboard controls and reduced motion support.
+- Review diffs before publication and recovery after an interrupted four-file update.
+
+`build` stages by default. Use `publish` after review, or `build --publish` for an authorized unattended batch. Configuration, resolver limits, schema 2, and recovery are described in the [artifact contract](SKILLS/maintain-code-map/references/artifact-contract.md). Older maps need regeneration from source. Static relationships do not prove execution or test coverage.
 
 ## Install
 
@@ -77,21 +90,13 @@ After copying the complete folder, verify discovery through the host: `/skills` 
 Set `<skill-root>` to the installed skill directory. Artifacts land in the target repository under `docs/codemap/`.
 
 ```powershell
-python <skill-root>/scripts/codemap_tool.py status --repo . --lock docs/codemap/codemap.lock
-
-python <skill-root>/scripts/codemap_tool.py build --repo . --generated-at <utc-time>
-
-python <skill-root>/scripts/generate_repository_map.py --repo . --output docs/codemap/.staging/codemap.json --generated-at <utc-time>
-
-python <skill-root>/scripts/codemap_tool.py markdown --repo . --json docs/codemap/.staging/codemap.json --output docs/codemap/.staging/codemap.md
-
-python <skill-root>/scripts/codemap_tool.py render --repo . --json docs/codemap/.staging/codemap.json --output docs/codemap/.staging/codemap.html
-
-python <skill-root>/scripts/codemap_tool.py lock --repo . --scope . --generated-at <utc-time> --output docs/codemap/.staging/codemap.lock
-
-python <skill-root>/scripts/codemap_tool.py validate --repo . --dir docs/codemap/.staging
-
-python <skill-root>/scripts/codemap_tool.py publish --repo . --staging docs/codemap/.staging --target docs/codemap
+python -m pip install -r <skill-root>/requirements.txt
+python <skill-root>/scripts/codemap_tool.py status --repo .
+python <skill-root>/scripts/codemap_tool.py build --repo .
+# Review docs/codemap/.review/ before publication.
+python <skill-root>/scripts/codemap_tool.py publish --repo .
+python <skill-root>/scripts/codemap_tool.py impact --repo . --changed --format markdown
+python <skill-root>/scripts/codemap_tool.py recover --repo .
 ```
 
 Drive-wide inventory needs an explicit root. Pass the parent of your checkouts, not a hardcoded drive letter:
@@ -112,8 +117,8 @@ node <skill-root>/scripts/verify_codemap_browser.cjs docs/codemap/codemap.html
 - [SKILL.md](./SKILLS/maintain-code-map/SKILL.md): router, process, and command list.
 - [artifact-contract.md](./SKILLS/maintain-code-map/references/artifact-contract.md): JSON, Markdown, HTML, lock, and report contracts.
 - [diagram-grammar.md](./SKILLS/maintain-code-map/references/diagram-grammar.md): visual rules for the HTML view.
-- [codemap_tool.py](./SKILLS/maintain-code-map/scripts/codemap_tool.py): status, build, markdown, render, lock, validate, publish, impact.
-- [generate_repository_map.py](./SKILLS/maintain-code-map/scripts/generate_repository_map.py): conservative tracked-source baseline.
+- [codemap_tool.py](./SKILLS/maintain-code-map/scripts/codemap_tool.py): status, build, validate, publish, recover, impact, and architecture diff.
+- [generate_repository_map.py](./SKILLS/maintain-code-map/scripts/generate_repository_map.py): syntax-backed source inventory.
 - [generate_drive_maps.py](./SKILLS/maintain-code-map/scripts/generate_drive_maps.py): Git-root inventory and validated batch publish.
 - [evals/cases.json](./evals/cases.json): routing and safety cases.
 - [examples/](./examples/): sample JSON models and local HTML maps.
@@ -121,7 +126,7 @@ node <skill-root>/scripts/verify_codemap_browser.cjs docs/codemap/codemap.html
 
 ## Verify
 
-Python 3.11+ and Git are required. Node is optional and only needed for the browser smoke script.
+Python 3.11+, Git, and the pinned syntax packages in `SKILLS/maintain-code-map/requirements.txt` are required. Node is optional and only needed for the browser smoke script.
 
 ```powershell
 python scripts/validate_package.py

@@ -41,9 +41,13 @@
       --boundary-lightness: 47%;
       --sans: "Segoe UI", system-ui, sans-serif;
       --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
-      --ease-out: cubic-bezier(.22, 1, .36, 1);
+      --ease-out: cubic-bezier(.23, 1, .32, 1);
       --ease-in: cubic-bezier(.4, 0, 1, 1);
       --ease-in-out: cubic-bezier(.45, 0, .15, 1);
+      --motion-quick: 140ms;
+      --motion-panel: 220ms;
+      --motion-camera: 280ms;
+      --edge-registers: #a5a0ff;
     }
 
     .skip {
@@ -96,7 +100,7 @@
       background: color-mix(in srgb, var(--paper) 88%, transparent);
     }
     .map-head h1 { margin: 0; font: 600 16px/1.2 var(--mono); overflow-wrap: anywhere; }
-    .map-head .map-meta { margin: 4px 0 0; color: var(--soft); font: 12px/1.3 var(--mono); }
+    .map-head .map-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 4px 0 0; color: var(--soft); font: 12px/1.3 var(--mono); }
     .map-head .map-time { display: none; }
     .card-legend {
       position: absolute;
@@ -123,32 +127,33 @@
     .left .section:has(#boundary-legend) { display: none; }
 
     main {
-      --left-column: 224px;
-      --right-column: 280px;
       height: 100vh;
       display: grid;
-      grid-template-columns: var(--left-column) minmax(0, 1fr) var(--right-column);
-      transition: grid-template-columns 180ms var(--ease-out);
+      grid-template-columns: minmax(0, 1fr);
+      position: relative;
     }
-    main[data-left-collapsed="true"] { --left-column: 0px; }
-    main[data-right-collapsed="true"] { --right-column: 0px; }
     aside {
+      position: absolute;
+      z-index: 9;
+      top: 108px;
+      bottom: 60px;
       min-width: 0;
       overflow: auto;
       background: var(--paper-2);
-      transition: opacity 160ms ease-out, padding 220ms var(--ease-out), border-color 160ms ease-out;
+      border: 2px solid var(--chrome-line);
+      border-radius: 16px;
+      transition: opacity var(--motion-panel) var(--ease-out), transform var(--motion-panel) var(--ease-out), visibility var(--motion-panel);
     }
     main[data-left-collapsed="true"] .left,
     main[data-right-collapsed="true"] .right {
-      padding-inline: 0;
-      border-color: transparent;
       opacity: 0;
-      overflow: hidden;
       visibility: hidden;
       pointer-events: none;
     }
-    .left { border-right: 1px solid var(--rule); padding: 12px; }
-    .right { border-left: 1px solid var(--rule); padding: 12px; }
+    .left { left: 12px; width: 236px; padding: 18px; }
+    .right { right: 12px; width: 320px; padding: 20px; user-select: text; }
+    main[data-left-collapsed="true"] .left { transform: translateX(-12px); }
+    main[data-right-collapsed="true"] .right { transform: translateX(12px); }
     .section { margin-bottom: 14px; }
     .section-title { margin: 0 0 6px; color: var(--soft); font: 10px/1.3 var(--mono); letter-spacing: 0; text-transform: none; }
     input[type="search"] {
@@ -495,13 +500,59 @@
       .card-legend { max-width: calc(100% - 16px); }
     }
 
+    .explore-bar { position: absolute; z-index: 6; top: 76px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+    .breadcrumbs, .view-actions, .pagination { display: flex; gap: 4px; align-items: center; pointer-events: auto; border: 2px solid var(--chrome-line); background: var(--paper-2); border-radius: 12px; padding: 4px; }
+    .navigation-controls { display: flex; align-items: center; gap: 6px; max-width: 56%; min-width: 0; pointer-events: auto; }
+    #back-view, #forward-view { flex: 0 0 auto; border: 2px solid var(--chrome-line); border-radius: 10px; padding: 10px; background: var(--paper-2); cursor: pointer; }
+    #back-view:disabled, #forward-view:disabled { opacity: .35; cursor: default; }
+    .node[data-group] { cursor: zoom-in; }
+    .breadcrumbs { max-width: 100%; overflow: auto; scrollbar-width: none; }
+    .breadcrumbs button, .view-actions button, .pagination button { border: 0; background: transparent; border-radius: 8px; padding: 7px 10px; white-space: nowrap; cursor: pointer; color: var(--muted); }
+    .breadcrumbs button:last-child { color: var(--ink); background: var(--wash-6); }
+    .breadcrumbs span { color: var(--soft); }
+    button { transition: transform var(--motion-quick) var(--ease-out), background-color var(--motion-quick), color var(--motion-quick); }
+    button:active:not(:disabled) { transform: scale(.97); }
+    button:focus-visible, .node:focus-visible { outline: 2px solid #c6d9ff; outline-offset: 3px; }
+    .view-actions button[aria-pressed="true"] { background: #24304b; color: #c6d9ff; }
+    .view-actions button:hover, .breadcrumbs button:hover, .pagination button:hover { background: var(--wash-6); color: var(--ink); }
+    .pagination { position: absolute; z-index: 6; bottom: 38px; left: 50%; transform: translateX(-50%); }
+    .pagination span { padding: 0 10px; color: var(--muted); font: 11px var(--mono); }
+    .pagination button:disabled { opacity: .25; cursor: default; }
+    .coverage-pill { font: 11px var(--mono); }
+    .coverage-pill[data-quality="partial"] { color: #f6c986; }
+    .map-head { top: 14px; left: 14px; background: var(--paper); }
+    .map-head h1 { font-family: var(--sans); font-size: 19px; letter-spacing: -.025em; }
+    .toolbar { top: 17px; right: 16px; }
+    .card-legend { left: 16px; bottom: 42px; max-height: 28vh; }
+    .empty-view { position: absolute; inset: 40% 20% auto; text-align: center; pointer-events: none; color: var(--muted); }
+    .empty-view h2 { font-size: 22px; letter-spacing: -.025em; color: var(--ink); }
+    .empty-view p { font-size: 14px; }
+    .node .card-visual { transition: opacity var(--motion-quick), transform var(--motion-quick) var(--ease-out); }
+    .node[data-group] .node-path { fill: #ffffff; opacity: .8; }
+    .node .change-dot { fill: #f6d598; stroke: var(--paper); stroke-width: 3; }
+    .edge-hit { cursor: pointer; }
+    [data-edge-type="registers"] { --edge-color: var(--edge-registers); }
+    path.edge[data-edge-type="registers"] { marker-end: url(#arrow-registers); }
+    #arrow-registers path { fill: var(--edge-registers); }
+    .evidence-item { margin: 12px 0; padding: 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; }
+    .evidence-item code { display: block; color: #bdd9fa; overflow-wrap: anywhere; font: 11px/1.6 var(--mono); }
+    .evidence-item pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; font: 11px/1.6 var(--mono); color: var(--muted); }
+    .evidence-item small { display: block; margin-top: 6px; color: var(--soft); }
+    .detail-action { margin: 6px 6px 12px 0; }
+    .detail-section-label { margin: 20px 0 8px; color: var(--soft); font: 11px var(--mono); }
+    .detail-path { line-height: 1.6; }
+    .detail-link { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--rule); padding: 10px 0; background: transparent; cursor: pointer; overflow-wrap: anywhere; }
+    .detail-link span { color: var(--soft); font: 10px var(--mono); display: block; margin-top: 4px; }
+    .coverage-number { font: 500 34px var(--sans); letter-spacing: -.05em; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
       .edge:hover, .edge-hit:hover + .edge { stroke-width: 3 !important; }
       .edge-march.on, .edge-hit:hover + .edge + .edge-march { animation: none; opacity: 0; }
       .node .wash-a, .node .wash-b, .node .wash-c,
       .edge-blend-from, .edge-blend-mid, .edge-blend-to { transition: none !important; }
     }
+    html[data-input="keyboard"] aside, html[data-input="keyboard"] button { transition-duration: 0ms !important; }
   </style>
 </head>
 <body>
@@ -546,6 +597,22 @@
         <span class="toolbar-separator" aria-hidden="true"></span>
         <button id="toggle-right" type="button" aria-expanded="false" aria-controls="details" title="Show or hide details">Inspect</button>
       </div>
+      <div class="explore-bar">
+        <div class="navigation-controls">
+          <button id="back-view" type="button" title="Previous view (Alt + Left)" aria-label="Return to previous view" disabled>← Back</button>
+          <button id="forward-view" type="button" title="Next view (Alt + Right)" aria-label="Go to next view" disabled>Forward →</button>
+          <nav id="breadcrumbs" class="breadcrumbs" aria-label="Module hierarchy"></nav>
+        </div>
+        <div class="view-actions" aria-label="Explore views">
+          <button id="groups-view" type="button" title="Browse folder groups; double-click a group to open it" aria-pressed="false">Groups</button>
+          <button id="all-modules" type="button">All modules</button>
+          <button id="changes-view" type="button" aria-pressed="false">Changes</button>
+          <button id="coverage-view" class="coverage-pill" type="button">Coverage</button>
+        </div>
+      </div>
+      <div id="empty-view" class="empty-view" hidden><h2>No matching modules</h2><p>Try another name, clear the filters, or return to the repository.</p></div>
+      <div class="pagination" aria-label="Map pages"><button id="page-prev" type="button" aria-label="Previous page">←</button><span id="page-label"></span><button id="page-next" type="button" aria-label="Next page">→</button></div>
+      <div id="announcer" class="sr-only" aria-live="polite"></div>
       <svg id="map-svg" role="img" aria-labelledby="codemap-title codemap-desc">
         <title id="codemap-title">Code map</title>
         <desc id="codemap-desc">Modules and typed traces, grouped by boundary.</desc>
@@ -583,6 +650,7 @@
           <marker id="arrow-subscribes" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="10" markerHeight="8" orient="auto-start-reverse">
             <path d="M 0 0 L 10 4 L 0 8 z"></path>
           </marker>
+          <marker id="arrow-registers" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="10" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,4 L0,8 Z" /></marker>
           <marker id="arrow-unknown" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="10" markerHeight="8" orient="auto-start-reverse">
             <path d="M 0 0 L 10 4 L 0 8 z"></path>
           </marker>
@@ -608,14 +676,70 @@
       <p class="empty">Select a module to read callers, callees, and tests.</p>
     </aside>
   </main>
-  <script id="codemap-data" type="application/json">{"generated_at":"2026-08-16T22:00:00Z","generated_from_commit":"0000000000000000000000000000000000000000","scope":["apps/checkout","services","infra"],"nodes":[{"id":"catalog","path":"services/catalog/index.ts","type":"service","boundary":"Domain","entrypoints":["services/catalog/index.ts:getProduct"],"tests":[],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"postgres","type":"reads"}],"evidence":{"status":"verified","locations":[{"path":"services/catalog/index.ts","symbol":"getProduct"}]}},{"id":"checkout-api","path":"apps/checkout/api/server.ts","type":"interface","boundary":"Application","entrypoints":["apps/checkout/api/server.ts:createServer"],"tests":["apps/checkout/api/server.test.ts"],"callers":[{"id":"edge-gateway","type":"calls"}],"callees":[{"id":"catalog","type":"calls"},{"id":"orders","type":"calls"},{"id":"payments","type":"calls"},{"id":"pricing","type":"calls"}],"evidence":{"status":"verified","locations":[{"path":"apps/checkout/api/server.ts","symbol":"createServer"}]}},{"id":"edge-gateway","path":"apps/checkout/gateway.ts","type":"interface","boundary":"Edge","entrypoints":["apps/checkout/gateway.ts:handleRequest"],"tests":["apps/checkout/gateway.test.ts"],"callers":[],"callees":[{"id":"checkout-api","type":"calls"}],"evidence":{"status":"verified","locations":[{"path":"apps/checkout/gateway.ts","symbol":"handleRequest"}]}},{"id":"orders","path":"services/orders/store.ts","type":"service","boundary":"Domain","entrypoints":["services/orders/store.ts:placeOrder"],"tests":[],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"postgres","type":"writes"}],"evidence":{"status":"verified","locations":[{"path":"services/orders/store.ts","symbol":"placeOrder"}]}},{"id":"payments","path":"services/payments/charge.ts","type":"service","boundary":"Domain","entrypoints":["services/payments/charge.ts:chargeCard"],"tests":["services/payments/charge.test.ts"],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"stripe","type":"calls"}],"evidence":{"status":"verified","locations":[{"path":"services/payments/charge.ts","symbol":"chargeCard"}]}},{"id":"postgres","path":"infra/postgres/schema.sql","type":"database","boundary":"Data","entrypoints":["infra/postgres/schema.sql:orders"],"tests":[],"callers":[{"id":"catalog","type":"reads"},{"id":"orders","type":"writes"},{"id":"pricing","type":"reads"}],"callees":[],"evidence":{"status":"verified","locations":[{"path":"infra/postgres/schema.sql","symbol":"orders"}]}},{"id":"pricing","path":"services/pricing/index.ts","type":"service","boundary":"Domain","entrypoints":["services/pricing/index.ts:quote"],"tests":[],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"postgres","type":"reads"}],"evidence":{"status":"verified","locations":[{"path":"services/pricing/index.ts","symbol":"quote"}]}},{"id":"stripe","path":"node_modules/stripe","type":"external","boundary":"External","entrypoints":["node_modules/stripe:charges.create"],"tests":[],"callers":[{"id":"payments","type":"calls"}],"callees":[],"evidence":{"status":"verified","locations":[{"path":"node_modules/stripe","symbol":"charges.create"}]}}],"edges":[{"from":"catalog","to":"postgres","type":"reads","evidence":{"status":"verified","locations":[{"path":"services/catalog/index.ts","symbol":"selectProduct"}]}},{"from":"checkout-api","to":"catalog","type":"calls","evidence":{"status":"verified","locations":[{"path":"apps/checkout/api/catalog.ts","symbol":"loadProduct"}]}},{"from":"checkout-api","to":"orders","type":"calls","evidence":{"status":"verified","locations":[{"path":"apps/checkout/api/orders.ts","symbol":"commitOrder"}]}},{"from":"checkout-api","to":"payments","type":"calls","evidence":{"status":"verified","locations":[{"path":"apps/checkout/api/pay.ts","symbol":"takePayment"}]}},{"from":"checkout-api","to":"pricing","type":"calls","evidence":{"status":"verified","locations":[{"path":"apps/checkout/api/quote.ts","symbol":"priceCart"}]}},{"from":"edge-gateway","to":"checkout-api","type":"calls","evidence":{"status":"verified","locations":[{"path":"apps/checkout/gateway.ts","symbol":"proxyCheckout"}]}},{"from":"orders","to":"postgres","type":"writes","evidence":{"status":"verified","locations":[{"path":"services/orders/store.ts","symbol":"insertOrder"}]}},{"from":"payments","to":"stripe","type":"calls","evidence":{"status":"verified","locations":[{"path":"services/payments/charge.ts","symbol":"createCharge"}]}},{"from":"pricing","to":"postgres","type":"reads","evidence":{"status":"verified","locations":[{"path":"services/pricing/index.ts","symbol":"selectPrice"}]}}],"flows":[{"id":"place-order","trigger":"POST /checkout","steps":["edge-gateway","checkout-api","payments","stripe"],"outcome":"Charge captured through Stripe before the order write"}]}</script>
+  <script id="codemap-data" type="application/json">{"schema_version":2,"example":true,"hierarchy":[{"id":".","parent":null,"children":[{"kind":"group","id":"External"},{"kind":"group","id":"apps"},{"kind":"group","id":"infra"},{"kind":"group","id":"services"}]},{"id":"External","parent":".","children":[{"kind":"node","id":"stripe"}]},{"id":"apps","parent":".","children":[{"kind":"group","id":"apps/checkout"}]},{"id":"apps/checkout","parent":"apps","children":[{"kind":"group","id":"apps/checkout/api"},{"kind":"node","id":"edge-gateway"}]},{"id":"apps/checkout/api","parent":"apps/checkout","children":[{"kind":"node","id":"checkout-api"}]},{"id":"infra","parent":".","children":[{"kind":"group","id":"infra/postgres"}]},{"id":"infra/postgres","parent":"infra","children":[{"kind":"node","id":"postgres"}]},{"id":"services","parent":".","children":[{"kind":"group","id":"services/catalog"},{"kind":"group","id":"services/orders"},{"kind":"group","id":"services/payments"},{"kind":"group","id":"services/pricing"}]},{"id":"services/catalog","parent":"services","children":[{"kind":"node","id":"catalog"}]},{"id":"services/orders","parent":"services","children":[{"kind":"node","id":"orders"}]},{"id":"services/payments","parent":"services","children":[{"kind":"node","id":"payments"}]},{"id":"services/pricing","parent":"services","children":[{"kind":"node","id":"pricing"}]}],"coverage":{"status":"illustrative","analyzed_files":0,"included_files":8,"unresolved_references":[],"omitted_untracked":[],"excluded":[]},"generated_at":"2026-08-16T22:00:00Z","generated_from_commit":"0000000000000000000000000000000000000000","scope":["apps/checkout","services","infra"],"nodes":[{"id":"catalog","path":"services/catalog/index.ts","type":"service","boundary":"Domain","entrypoints":["services/catalog/index.ts:getProduct"],"tests":[],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"postgres","type":"reads"}],"evidence":{"status":"illustrative","locations":[{"path":"services/catalog/index.ts","symbol":"getProduct"}]},"parent":"services/catalog"},{"id":"checkout-api","path":"apps/checkout/api/server.ts","type":"interface","boundary":"Application","entrypoints":["apps/checkout/api/server.ts:createServer"],"tests":["apps/checkout/api/server.test.ts"],"callers":[{"id":"edge-gateway","type":"calls"}],"callees":[{"id":"catalog","type":"calls"},{"id":"orders","type":"calls"},{"id":"payments","type":"calls"},{"id":"pricing","type":"calls"}],"evidence":{"status":"illustrative","locations":[{"path":"apps/checkout/api/server.ts","symbol":"createServer"}]},"parent":"apps/checkout/api"},{"id":"edge-gateway","path":"apps/checkout/gateway.ts","type":"interface","boundary":"Edge","entrypoints":["apps/checkout/gateway.ts:handleRequest"],"tests":["apps/checkout/gateway.test.ts"],"callers":[],"callees":[{"id":"checkout-api","type":"calls"}],"evidence":{"status":"illustrative","locations":[{"path":"apps/checkout/gateway.ts","symbol":"handleRequest"}]},"parent":"apps/checkout"},{"id":"orders","path":"services/orders/store.ts","type":"service","boundary":"Domain","entrypoints":["services/orders/store.ts:placeOrder"],"tests":[],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"postgres","type":"writes"}],"evidence":{"status":"illustrative","locations":[{"path":"services/orders/store.ts","symbol":"placeOrder"}]},"parent":"services/orders"},{"id":"payments","path":"services/payments/charge.ts","type":"service","boundary":"Domain","entrypoints":["services/payments/charge.ts:chargeCard"],"tests":["services/payments/charge.test.ts"],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"stripe","type":"calls"}],"evidence":{"status":"illustrative","locations":[{"path":"services/payments/charge.ts","symbol":"chargeCard"}]},"parent":"services/payments"},{"id":"postgres","path":"infra/postgres/schema.sql","type":"database","boundary":"Data","entrypoints":["infra/postgres/schema.sql:orders"],"tests":[],"callers":[{"id":"catalog","type":"reads"},{"id":"orders","type":"writes"},{"id":"pricing","type":"reads"}],"callees":[],"evidence":{"status":"illustrative","locations":[{"path":"infra/postgres/schema.sql","symbol":"orders"}]},"parent":"infra/postgres"},{"id":"pricing","path":"services/pricing/index.ts","type":"service","boundary":"Domain","entrypoints":["services/pricing/index.ts:quote"],"tests":[],"callers":[{"id":"checkout-api","type":"calls"}],"callees":[{"id":"postgres","type":"reads"}],"evidence":{"status":"illustrative","locations":[{"path":"services/pricing/index.ts","symbol":"quote"}]},"parent":"services/pricing"},{"id":"stripe","path":"node_modules/stripe","type":"external","boundary":"External","entrypoints":["node_modules/stripe:charges.create"],"tests":[],"callers":[{"id":"payments","type":"calls"}],"callees":[],"evidence":{"status":"illustrative","locations":[{"path":"node_modules/stripe","symbol":"charges.create"}]},"parent":"External"}],"edges":[{"from":"catalog","to":"postgres","type":"reads","evidence":{"status":"illustrative","locations":[{"path":"services/catalog/index.ts","symbol":"selectProduct"}]}},{"from":"checkout-api","to":"catalog","type":"calls","evidence":{"status":"illustrative","locations":[{"path":"apps/checkout/api/catalog.ts","symbol":"loadProduct"}]}},{"from":"checkout-api","to":"orders","type":"calls","evidence":{"status":"illustrative","locations":[{"path":"apps/checkout/api/orders.ts","symbol":"commitOrder"}]}},{"from":"checkout-api","to":"payments","type":"calls","evidence":{"status":"illustrative","locations":[{"path":"apps/checkout/api/pay.ts","symbol":"takePayment"}]}},{"from":"checkout-api","to":"pricing","type":"calls","evidence":{"status":"illustrative","locations":[{"path":"apps/checkout/api/quote.ts","symbol":"priceCart"}]}},{"from":"edge-gateway","to":"checkout-api","type":"calls","evidence":{"status":"illustrative","locations":[{"path":"apps/checkout/gateway.ts","symbol":"proxyCheckout"}]}},{"from":"orders","to":"postgres","type":"writes","evidence":{"status":"illustrative","locations":[{"path":"services/orders/store.ts","symbol":"insertOrder"}]}},{"from":"payments","to":"stripe","type":"calls","evidence":{"status":"illustrative","locations":[{"path":"services/payments/charge.ts","symbol":"createCharge"}]}},{"from":"pricing","to":"postgres","type":"reads","evidence":{"status":"illustrative","locations":[{"path":"services/pricing/index.ts","symbol":"selectPrice"}]}}],"flows":[{"id":"place-order","trigger":"POST /checkout","steps":["edge-gateway","checkout-api","payments","stripe"],"outcome":"Charge captured through Stripe before the order write"}]}</script>
   <script>
     (() => {
       "use strict";
 
-      const data = JSON.parse(document.getElementById("codemap-data").textContent);
+      const sourceData = JSON.parse(document.getElementById("codemap-data").textContent);
+      const data = { ...sourceData, nodes: [], edges: [], flows: sourceData.flows };
+      const sourceNodes = new Map(sourceData.nodes.map(node => [node.id, node]));
+      const groups = new Map(sourceData.hierarchy.map(group => [group.id, group]));
+      const descendants = new Map();
+      function groupMembers(id) {
+        if (!descendants.has(id)) descendants.set(id, groups.get(id).children.flatMap(child => child.kind === "node" ? [child.id] : groupMembers(child.id)));
+        return descendants.get(id);
+      }
+      const explorer = { level: sourceData.nodes.length <= 20 ? "all" : ".", page: 0, total: 0, changes: false, connection: null };
+      const navigation = { index: 0, end: 0, reason: "navigation", ready: false, queued: false };
+      const changedIds = new Set(sourceData.changes?.changed_node_ids || []);
+      const MOTION = { quick: 140, panel: 220, camera: 280, ease: "cubic-bezier(.23, 1, .32, 1)" };
       const svg = document.getElementById("map-svg");
       const viewport = document.getElementById("viewport");
+      const scene = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      viewport.before(scene);
+      scene.append(viewport);
+      let sceneAnimations = [], outgoingScene = null, renderedLevel = explorer.level;
+
+      function finishSceneTransition() {
+        sceneAnimations.forEach(animation => animation.cancel());
+        sceneAnimations = [];
+        outgoingScene?.remove();
+        outgoingScene = null;
+      }
+
+      function leaveScene() {
+        const layer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const copy = viewport.cloneNode(true);
+        for (const element of [copy, ...copy.querySelectorAll("*")]) {
+          element.removeAttribute("id");
+          element.removeAttribute("data-node-id");
+          element.removeAttribute("data-group");
+          element.removeAttribute("tabindex");
+        }
+        layer.setAttribute("aria-hidden", "true");
+        layer.style.pointerEvents = "none";
+        layer.dataset.scene = "outgoing";
+        layer.append(copy);
+        scene.before(layer);
+        return layer;
+      }
+
+      function animateScene(direction) {
+        const origin = `${svg.clientWidth / 2}px ${svg.clientHeight / 2}px`;
+        scene.style.transformOrigin = outgoingScene.style.transformOrigin = origin;
+        const options = { duration: MOTION.camera, easing: MOTION.ease };
+        const outgoing = outgoingScene.animate([
+          { opacity: 1, transform: "scale(1)" },
+          { opacity: 0, transform: `scale(${direction > 0 ? 1.16 : .86})` }
+        ], { ...options, fill: "forwards" });
+        const incoming = scene.animate([
+          { opacity: 0, transform: `scale(${direction > 0 ? .86 : 1.16})` },
+          { opacity: 1, transform: "scale(1)" }
+        ], options);
+        sceneAnimations = [outgoing, incoming];
+        incoming.onfinish = finishSceneTransition;
+      }
 
       const GRID = 4;
       const NODE_W = 360;
@@ -654,7 +778,7 @@
       const LABEL_CHAR = 7;
       const LABEL_BUDGET = 14;
       const TAGS = { module: "MODULE", service: "SERVICE", database: "DATABASE", queue: "QUEUE", interface: "INTERFACE", external: "EXTERNAL" };
-      const EDGE_TYPES = ["imports", "calls", "reads", "writes", "publishes", "subscribes"];
+      const EDGE_TYPES = ["imports", "calls", "reads", "writes", "publishes", "subscribes", "registers"];
       const BOUNDARY_HUES = [210, 268, 328, 12, 28, 48, 196, 248, 302, 356, 38, 222, 278, 18, 145, 125, 90];
       const STATES = [
         ["selected", "selected"],
@@ -664,8 +788,8 @@
         ["unknown", "unknown"]
       ];
 
-      const types = [...new Set(data.nodes.map(node => node.type))].sort();
-      const boundaries = [...new Set(data.nodes.map(node => node.boundary))].sort((a, b) => a.localeCompare(b));
+      const types = [...new Set(["module", ...sourceData.nodes.map(node => node.type)])].sort();
+      const boundaries = [...new Set([...sourceData.nodes.map(node => node.boundary), ...groups.keys()])].sort((a, b) => a.localeCompare(b));
       const boundaryIndexes = new Map(boundaries.map((boundary, index) => [boundary, index]));
       const state = {
         enabledTypes: new Set(types), query: "", selectedNode: null, selectedFlow: null, hoveredNode: null,
@@ -686,9 +810,10 @@
       document.getElementById("generated-at").textContent = data.generated_at;
       document.getElementById("generated-commit").textContent = data.generated_from_commit.slice(0, 12);
       document.getElementById("scope").textContent = data.scope.join(", ");
+      document.getElementById("scope").parentElement.title = data.scope.join(", ");
       document.getElementById("codemap-title").textContent = `Code map of ${document.getElementById("repo-name").textContent}`;
       document.getElementById("codemap-desc").textContent =
-        `${data.nodes.length} modules in ${data.edges.length} traces` + (data.flows.length ? `, ${data.flows.length} saved paths.` : ".");
+        `${sourceData.nodes.length} modules in ${sourceData.edges.length} traces` + (data.flows.length ? `, ${data.flows.length} saved paths.` : ".");
 
       function htmlElement(tag, className, text) {
         const element = document.createElement(tag);
@@ -765,8 +890,255 @@
         return element;
       }
 
+      function projectView(animate = false, restored = null, direction = 0) {
+        stopViewAnimation();
+        finishSceneTransition();
+        const transition = animate && !reduceMotion.matches && viewport.childElementCount > 0;
+        const depth = level => level === "all" || level === "." ? 0 : level.split("/").length;
+        direction ||= depth(explorer.level) < depth(renderedLevel) ? -1 : 1;
+        if (transition) outgoingScene = leaveScene();
+        renderedLevel = explorer.level;
+        const query = state.query.trim().toLowerCase();
+        let entries;
+        if (state.selectedFlow !== null) {
+          entries = [...new Set(sourceData.flows[state.selectedFlow].steps)].map(id => sourceNodes.get(id)).filter(Boolean);
+        } else if (explorer.connection) {
+          const ids = new Set([explorer.connection]);
+          sourceData.edges.forEach(edge => { if (edge.from === explorer.connection || edge.to === explorer.connection) { ids.add(edge.from); ids.add(edge.to); } });
+          entries = [...ids].map(id => sourceNodes.get(id));
+        } else if (query || explorer.level === "all") {
+          entries = sourceData.nodes.filter(node => `${node.id} ${node.label || ""} ${(node.symbols || []).join(" ")}`.toLowerCase().includes(query));
+        } else {
+          entries = groups.get(explorer.level).children.map(child => {
+            if (child.kind === "node") return sourceNodes.get(child.id);
+            const members = groupMembers(child.id);
+            return { id: `group:${child.id}`, path: child.id, label: child.id.split("/").at(-1), type: "module", boundary: child.id,
+              _group: child.id, _members: members, entrypoints: [], callers: [], callees: [], tests: [],
+              evidence: { status: "inventory", locations: [] }, analysis: "group" };
+          });
+        }
+        entries = entries.filter(node => node._group
+          ? node._members.some(id => state.enabledTypes.has(sourceNodes.get(id).type) && (!explorer.changes || changedIds.has(id)))
+          : state.enabledTypes.has(node.type) && (!explorer.changes || changedIds.has(node.id)));
+        explorer.total = entries.length;
+        explorer.page = Math.min(explorer.page, Math.max(0, Math.ceil(entries.length / 20) - 1));
+        data.nodes = entries.slice(explorer.page * 20, (explorer.page + 1) * 20).map(node => ({ ...node, callers: [], callees: [] }));
+        const membership = new Map();
+        data.nodes.forEach(node => (node._members || [node.id]).forEach(id => membership.set(id, node.id)));
+        const aggregate = new Map();
+        sourceData.edges.forEach(edge => {
+          const from = membership.get(edge.from), to = membership.get(edge.to);
+          if (!from || !to || from === to) return;
+          const key = `${from}\0${to}\0${edge.type}\0${Boolean(edge.type_only)}`;
+          if (!aggregate.has(key)) aggregate.set(key, { ...edge, from, to, originals: [] });
+          aggregate.get(key).originals.push(edge);
+        });
+        data.edges = [...aggregate.values()];
+        const projected = new Map(data.nodes.map(node => [node.id, node]));
+        data.edges.forEach(edge => { projected.get(edge.from).callees.push({ id: edge.to, type: edge.type }); projected.get(edge.to).callers.push({ id: edge.from, type: edge.type }); });
+        if (state.selectedNode && !projected.has(state.selectedNode)) state.selectedNode = null;
+        state.hoveredNode = null;
+        state.overrides = new Map(restored?.overrides || []);
+        draw();
+        renderNavigation();
+        renderCardLegend();
+        renderDetails();
+        document.getElementById("empty-view").hidden = data.nodes.length > 0;
+        document.getElementById("announcer").textContent = `${entries.length} modules in this view. Page ${explorer.page + 1}.`;
+        if (restored) setView(restored.view);
+        else fitMap({ overview: true, animate: false });
+        if (transition) animateScene(direction);
+      }
+
+      function keyboardInput() { return document.documentElement.dataset.input === "keyboard"; }
+
+      function snapshotView(reason = "navigation") {
+        return { reason, level: explorer.level, page: explorer.page, connection: explorer.connection,
+          changes: explorer.changes, query: state.query, selectedNode: state.selectedNode, selectedFlow: state.selectedFlow,
+          enabledTypes: [...state.enabledTypes], overrides: [...state.overrides], view: { ...state.view } };
+      }
+
+      function rememberView(reason = "navigation") {
+        saveHistoryView();
+        navigation.index++;
+        navigation.end = navigation.index;
+        navigation.reason = reason;
+        history.pushState(historyEntry(), "");
+        queueHistorySave();
+      }
+
+      function previousView() {
+        if (navigation.index === 0) return;
+        saveHistoryView();
+        history.back();
+      }
+
+      function nextView() {
+        if (navigation.index === navigation.end) return;
+        saveHistoryView();
+        history.forward();
+      }
+
+      function historyEntry() {
+        return { codemap: { index: navigation.index, end: navigation.end, snapshot: snapshotView(navigation.reason) } };
+      }
+
+      function saveHistoryView() {
+        if (navigation.ready) history.replaceState(historyEntry(), "");
+      }
+
+      function queueHistorySave() {
+        if (!navigation.ready || navigation.queued) return;
+        navigation.queued = true;
+        queueMicrotask(() => { navigation.queued = false; saveHistoryView(); });
+      }
+
+      function restoreView(saved, direction = 0) {
+        if (searchFrame !== null) { cancelAnimationFrame(searchFrame); searchFrame = null; }
+        Object.assign(explorer, { level: saved.level, page: saved.page, connection: saved.connection, changes: saved.changes });
+        Object.assign(state, { query: saved.query, selectedNode: saved.selectedNode, selectedFlow: saved.selectedFlow, enabledTypes: new Set(saved.enabledTypes) });
+        document.getElementById("search").value = saved.query;
+        renderTypes(); renderFlows();
+        projectView(Boolean(direction), saved, direction);
+        const selected = data.nodes.find(node => node.id === state.selectedNode);
+        setPanel("right", !selected || Boolean(selected._group));
+        if (keyboardInput()) {
+          const focus = saved.selectedNode && viewport.querySelector(`[data-node-id="${CSS.escape(saved.selectedNode)}"]`);
+          (focus || viewport.querySelector(".node[data-node-id]") || document.getElementById("groups-view")).focus();
+        }
+      }
+
+      function navigate(level) {
+        rememberView();
+        explorer.level = level;
+        explorer.changes = false;
+        explorer.page = 0;
+        explorer.connection = null;
+        state.selectedNode = null;
+        state.selectedFlow = null;
+        state.query = "";
+        document.getElementById("search").value = "";
+        setPanel("right", true);
+        projectView(true);
+        renderFlows();
+        if (keyboardInput()) viewport.querySelector(".node[data-node-id]")?.focus();
+      }
+
+      function renderNavigation() {
+        document.getElementById("back-view").disabled = navigation.index === 0;
+        document.getElementById("forward-view").disabled = navigation.index === navigation.end;
+        document.getElementById("groups-view").setAttribute("aria-pressed", String(explorer.level !== "all" && !state.query && !explorer.connection && state.selectedFlow === null));
+        document.getElementById("all-modules").setAttribute("aria-pressed", String(explorer.level === "all" && !state.query && !explorer.connection && state.selectedFlow === null));
+        const crumbs = document.getElementById("breadcrumbs");
+        crumbs.replaceChildren();
+        const add = (label, level) => {
+          if (crumbs.childElementCount) crumbs.append(htmlElement("span", "", "/"));
+          const button = htmlElement("button", "", label);
+          button.type = "button";
+          button.addEventListener("click", () => navigate(level));
+          crumbs.append(button);
+        };
+        add("Repository", ".");
+        if (state.query) add("Search results", "all");
+        else if (state.selectedFlow !== null) add("Call path", "all");
+        else if (explorer.connection) add("Connections", "all");
+        else if (explorer.level === "all") add("All modules", "all");
+        else if (explorer.level !== ".") {
+          let path = "";
+          explorer.level.split("/").forEach(part => { path = path ? path + "/" + part : part; add(part, path); });
+        }
+        const pages = Math.max(1, Math.ceil(explorer.total / 20));
+        document.getElementById("page-label").textContent = `${explorer.page + 1} / ${pages} · ${explorer.total} ${data.nodes.some(node => node._group) ? "items" : "modules"}`;
+        document.getElementById("page-prev").disabled = explorer.page === 0;
+        document.getElementById("page-next").disabled = explorer.page + 1 >= pages;
+        const coverage = document.getElementById("coverage-view");
+        coverage.textContent = `${sourceData.coverage.status} coverage`;
+        coverage.dataset.quality = sourceData.coverage.status;
+        document.getElementById("changes-view").setAttribute("aria-pressed", String(explorer.changes));
+      }
+
+      function revealNode(id) {
+        if (!sourceNodes.has(id)) return;
+        rememberView();
+        explorer.level = "all";
+        explorer.connection = id;
+        explorer.page = 0;
+        explorer.changes = false;
+        state.selectedFlow = null;
+        state.query = "";
+        document.getElementById("search").value = "";
+        state.enabledTypes = new Set(types);
+        projectView(true);
+        state.selectedNode = id;
+        renderTypes();
+        renderDetails();
+        paintPath();
+        setPanel("right", false);
+      }
+
+      function evidenceBlock(location) {
+        const block = htmlElement("div", "evidence-item");
+        block.append(htmlElement("code", "", `${location.path}:${location.start_line ?? "?"}`));
+        block.append(htmlElement("pre", "", location.symbol));
+        block.append(htmlElement("small", "", location.extractor || "Fictional example"));
+        return block;
+      }
+
+      function inspectEdge(edge) {
+        state.hoveredNode = null;
+        const details = document.getElementById("details");
+        details.replaceChildren(htmlElement("h2", "detail-title", "Why this connection exists"));
+        const originals = edge.originals || [edge];
+        details.append(htmlElement("p", "detail-path", `${originals.length} source relationship${originals.length === 1 ? "" : "s"}. Static evidence.`));
+        originals.slice(0, 30).forEach(item => {
+          details.append(htmlElement("h3", "detail-section-label", `${item.from} → ${item.to} · ${item.type}${item.type_only ? " (type only)" : ""}`));
+          item.evidence.locations.forEach(location => details.append(evidenceBlock(location)));
+        });
+        if (originals.length > 30) details.append(htmlElement("p", "empty", "Showing 30 relationships. Narrow the hierarchy to inspect the rest."));
+        setPanel("right", false);
+      }
+
+      function inspectCoverage() {
+        const coverage = sourceData.coverage, details = document.getElementById("details");
+        details.replaceChildren(htmlElement("h2", "detail-title", "Analysis coverage"));
+        details.append(htmlElement("p", "coverage-number", `${coverage.analyzed_files} / ${coverage.included_files}`));
+        details.append(htmlElement("p", "detail-path", "Files analyzed with a supported extractor. This is not runtime or test coverage."));
+        details.append(htmlElement("h3", "detail-section-label", `${coverage.unresolved_references.length} unresolved references and analysis limits`));
+        coverage.unresolved_references.slice(0, 60).forEach(item => {
+          const block = htmlElement("div", "evidence-item");
+          block.append(htmlElement("code", "", `${item.path}:${item.line}`));
+          block.append(htmlElement("p", "", item.reason));
+          if (item.reference) block.append(htmlElement("pre", "", item.reference));
+          details.append(block);
+        });
+        details.append(htmlElement("h3", "detail-section-label", `${coverage.omitted_untracked.length} untracked files omitted`));
+        coverage.omitted_untracked.slice(0, 30).forEach(path => details.append(htmlElement("p", "detail-path", path)));
+        details.append(htmlElement("p", "detail-path", `${coverage.excluded.length} files outside the analysis scope. Full details are in the JSON model.`));
+        setPanel("right", false);
+      }
+
+      function inspectChanges() {
+        const changes = sourceData.changes, details = document.getElementById("details");
+        details.replaceChildren(htmlElement("h2", "detail-title", "Architecture changes"));
+        if (!changes) details.append(htmlElement("p", "empty", "No comparison is attached to this generation."));
+        else {
+          [["added_nodes", "Added modules"], ["removed_nodes", "Removed modules"], ["added_edges", "Added connections"], ["removed_edges", "Removed connections"], ["boundary_changes", "Boundary changes"], ["new_cycles", "New cycles"]].forEach(([field, label]) => {
+            details.append(htmlElement("h3", "detail-section-label", `${label} · ${changes[field].length}`));
+            changes[field].slice(0, 30).forEach(item => {
+              const text = item.from ? `${item.from} → ${item.to} · ${item.type}` : item.nodes ? item.nodes.join(" → ") : item.before ? `${item.id}: ${item.before} → ${item.after}` : item.id;
+              const block = htmlElement("div", "evidence-item");
+              block.append(htmlElement("p", "detail-path", text));
+              (item.evidence?.locations || []).forEach(location => block.append(evidenceBlock(location)));
+              details.append(block);
+            });
+            if (changes[field].length > 30) details.append(htmlElement("p", "empty", "Showing 30. The JSON comparison contains the full list."));
+          });
+        }
+        setPanel("right", false);
+      }
+
       function visibleNodes() {
-        return data.nodes.filter(node => state.enabledTypes.has(node.type));
+        return data.nodes.filter(node => node._group || state.enabledTypes.has(node.type));
       }
 
       function visibleEdges(ids) {
@@ -845,6 +1217,11 @@
           }
           band.spans.push([spec.min, spec.max]);
           for (const [id, cell] of spec.placement) cells.set(id, { row: band.row + cell.row, col: cell.col });
+        }
+        // Dense pages use a compact reading grid; edge routing still uses clear corridors.
+        if (nodes.length > 12 && Math.max(...[...cells.values()].map(cell => cell.row)) > 6) {
+          [...nodes].sort((a, b) => a.boundary.localeCompare(b.boundary) || columnOf(a.id) - columnOf(b.id) || a.id.localeCompare(b.id))
+            .forEach((node, index) => cells.set(node.id, { col: index % 4, row: Math.floor(index / 4) }));
         }
         for (const [id, cell] of state.overrides) {
           if (!cells.has(id)) continue;
@@ -1236,6 +1613,7 @@
           const node = data.nodes.find(item => item.id === element.dataset.nodeId);
           if (!node) continue;
           element.setAttribute("class", classesForNode(node, ctx).join(" "));
+          element.setAttribute("aria-pressed", String(node.id === state.selectedNode));
         }
         for (const element of viewport.querySelectorAll(".edge-bundle")) {
           const edge = ctx.edges[Number(element.dataset.index)];
@@ -1381,6 +1759,13 @@
             }
           }
           viewport.append(bundle);
+          const hit = bundle.querySelector(".edge-hit");
+          hit.setAttribute("role", "button");
+          hit.setAttribute("tabindex", "0");
+          hit.setAttribute("aria-label", `${edge.from} to ${edge.to}: ${edge.type}. Inspect evidence`);
+          hit.addEventListener("pointerdown", event => event.stopPropagation());
+          hit.addEventListener("click", event => { event.stopPropagation(); inspectEdge(edge); });
+          hit.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); inspectEdge(edge); } });
         }
 
         for (const [index, node] of nodes.entries()) {
@@ -1391,6 +1776,8 @@
           }), node.boundary);
           group.dataset.nodeId = node.id;
           group.dataset.type = node.type;
+          group.setAttribute("aria-pressed", String(node.id === state.selectedNode));
+          if (node._group) group.dataset.group = node._group;
           const inner = NODE_W - PAD_X * 2;
           const card = svgElement("g", { class: "card-visual" });
           const plate = className => svgElement("path", { class: className, d: cardPlatePath() });
@@ -1413,14 +1800,20 @@
           card.append(plate("box"), plate("card-lip"), wash, scrim);
           const copy = svgElement("g", { class: "card-copy", "clip-path": "url(#card-copy-clip)" });
           const stamp = svgElement("text", { class: "boundary-stamp", x: PAD_X, y: STAMP_Y });
-          stamp.textContent = fitText(node.boundary, measureStamp, inner);
+          stamp.textContent = fitText(node._group ? `${node._members.length} module${node._members.length === 1 ? "" : "s"} · double-click to open ↗` : node.boundary, measureStamp, inner);
           const title = svgElement("text", { class: "node-title", x: PAD_X, y: TITLE_Y });
-          title.textContent = fitText(node.id, measureTitle, inner);
+          title.textContent = fitText(node.label || node.id, measureTitle, inner);
           const path = svgElement("text", { class: "node-path", x: PAD_X, y: PATH_Y });
           path.textContent = fitText(node.path, measurePath, inner);
           copy.append(stamp, title, path);
           card.append(copy);
+          if (changedIds.has(node.id) || node._members?.some(id => changedIds.has(id))) card.append(svgElement("circle", { class: "change-dot", cx: NODE_W - 18, cy: 18, r: 5 }));
           group.append(card);
+          if (node._group) {
+            const hint = svgElement("title");
+            hint.textContent = `${node.path}: ${node._members.length} module${node._members.length === 1 ? "" : "s"}. Double-click or press Enter to open.`;
+            group.append(hint);
+          }
           group.addEventListener("click", event => {
             event.stopPropagation();
             if (state.skipCanvasClick) {
@@ -1432,17 +1825,33 @@
           group.addEventListener("dblclick", event => {
             event.preventDefault();
             event.stopPropagation();
-            focusConnections(node.id);
+            if (node._group) navigate(node._group);
+            else focusConnections(node.id);
           });
           group.addEventListener("keydown", event => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(node.id); }
-            if (event.key.toLowerCase() === "f") { event.preventDefault(); focusConnections(node.id); }
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (node._group && event.key === "Enter") navigate(node._group); else selectNode(node.id); }
+            if (event.key.toLowerCase() === "f") { event.preventDefault(); focusConnections(node.id, { animate: false }); }
+            if (!event.altKey && ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
+              event.preventDefault();
+              const origin = state.cells.get(node.id);
+              const horizontal = event.key === "ArrowRight" || event.key === "ArrowLeft";
+              const sign = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+              const candidates = nodes.filter(item => item.id !== node.id).map(item => {
+                const cell = state.cells.get(item.id);
+                const along = (horizontal ? cell.col - origin.col : cell.row - origin.row) * sign;
+                const across = Math.abs(horizontal ? cell.row - origin.row : cell.col - origin.col);
+                return { id: item.id, along, score: along + across * 3 };
+              }).filter(item => item.along > 0).sort((a,b) => a.score - b.score || a.id.localeCompare(b.id));
+              if (candidates.length) viewport.querySelector(`[data-node-id="${CSS.escape(candidates[0].id)}"]`)?.focus();
+            }
           });
           group.addEventListener("pointerdown", event => {
+            if (event.button !== 0) return;
             event.stopPropagation();
             stopViewAnimation();
+            group.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
             state.skipCanvasClick = false;
-            svg.setPointerCapture(event.pointerId);
+            group.setPointerCapture(event.pointerId);
             state.drag = { id: node.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, start: { ...rect }, moved: false, offset: { x: 0, y: 0 } };
           });
           group.addEventListener("pointerenter", () => {
@@ -1485,15 +1894,17 @@
         const height = svg.clientHeight;
         const spanX = box.maxX - box.minX;
         const spanY = box.maxY - box.minY;
-        const k = Math.min(maxScale, Math.max(minScale, Math.min((width - padding) / spanX, (height - padding) / spanY)));
+        const top = 132, bottom = 80;
+        const k = Math.min(maxScale, Math.max(minScale, Math.min((width - padding) / spanX, (height - top - bottom) / spanY)));
         return {
           k,
           x: (width - spanX * k) / 2 - box.minX * k,
-          y: (height - spanY * k) / 2 - box.minY * k
+          y: top + (height - top - bottom - spanY * k) / 2 - box.minY * k
         };
       }
 
       function stopViewAnimation() {
+        state.viewTarget = null;
         if (state.viewAnimation === null) return;
         cancelAnimationFrame(state.viewAnimation);
         state.viewAnimation = null;
@@ -1501,15 +1912,17 @@
 
       function setView(target, animate = false) {
         stopViewAnimation();
-        if (!animate || reduceMotion.matches) {
+        if (!animate || reduceMotion.matches || keyboardInput()) {
           state.view = { ...target };
           applyTransform();
+          queueHistorySave();
           return;
         }
         const start = { ...state.view };
+        state.viewTarget = { ...target };
         const startedAt = performance.now();
         const tick = now => {
-          const progress = Math.min(1, (now - startedAt) / 260);
+          const progress = Math.min(1, (now - startedAt) / MOTION.camera);
           const eased = 1 - Math.pow(1 - progress, 4);
           state.view = {
             x: start.x + (target.x - start.x) * eased,
@@ -1518,7 +1931,7 @@
           };
           applyTransform();
           if (progress < 1) state.viewAnimation = requestAnimationFrame(tick);
-          else state.viewAnimation = null;
+          else { state.viewAnimation = null; state.viewTarget = null; queueHistorySave(); }
         };
         state.viewAnimation = requestAnimationFrame(tick);
       }
@@ -1526,7 +1939,7 @@
       function fitMap(options = {}) {
         const box = contentBox();
         if (!box) return;
-        const minScale = options.overview ? .12 : .55;
+        const minScale = .12;
         setView(viewForBox(box, 48, 1.15, minScale), Boolean(options.animate));
       }
 
@@ -1543,11 +1956,22 @@
 
       function focusConnections(id = state.selectedNode, options = {}) {
         if (!id) return;
+        const selected = data.nodes.find(node => node.id === id);
+        if (selected?._group) { navigate(selected._group); return; }
+        if (explorer.connection !== id) {
+          rememberView();
+          explorer.connection = id;
+          explorer.page = 0;
+          state.selectedFlow = null;
+          state.query = "";
+          document.getElementById("search").value = "";
+          projectView(false);
+        }
         state.selectedNode = id;
         state.selectedFlow = null;
         renderFlows();
         renderDetails();
-        draw();
+        paintPath();
         setPanel("right", false);
         const box = contentBox(connectionIds(id));
         if (box) setView(viewForBox(box, 72, 1.65), options.animate !== false);
@@ -1567,76 +1991,105 @@
         fitMap({ overview: true });
       }
 
-      function setZoom(factor) {
-        stopViewAnimation();
-        const next = Math.min(2.5, Math.max(.1, state.view.k * factor));
-        const centerX = svg.clientWidth / 2;
-        const centerY = svg.clientHeight / 2;
-        state.view.x = centerX - (centerX - state.view.x) * (next / state.view.k);
-        state.view.y = centerY - (centerY - state.view.y) * (next / state.view.k);
-        state.view.k = next;
-        applyTransform();
+      function setZoom(factor, anchor = null, animate = true) {
+        finishSceneTransition();
+        const current = animate && state.viewTarget ? state.viewTarget : state.view;
+        const next = Math.min(2.5, Math.max(.1, current.k * factor));
+        const centerX = anchor?.x ?? svg.clientWidth / 2;
+        const centerY = anchor?.y ?? svg.clientHeight / 2;
+        setView({ x: centerX - (centerX - current.x) * (next / current.k),
+          y: centerY - (centerY - current.y) * (next / current.k), k: next }, animate);
       }
 
       function selectNode(id) {
-        state.selectedNode = state.selectedNode === id ? null : id;
-        state.selectedFlow = null;
+        stopViewAnimation();
+        state.selectedNode = id;
         renderFlows();
         renderDetails();
-        setPanel("right", !state.selectedNode);
-        draw();
+        const selected = data.nodes.find(node => node.id === id);
+        setPanel("right", Boolean(selected?._group));
+        if (!selected?._group) {
+          const rect = rectOf(state.selectedNode);
+          const right = (rect.x + NODE_W) * state.view.k + state.view.x;
+          const available = svg.clientWidth - 356;
+          if (right > available) setView({ ...state.view, x: state.view.x - (right - available) }, true);
+        }
+        paintPath();
+        updateStatus();
       }
 
       function renderDetails() {
         const details = document.getElementById("details");
         document.getElementById("focus-connections").disabled = !state.selectedNode;
         details.replaceChildren();
-        const node = data.nodes.find(item => item.id === state.selectedNode);
+        const projected = data.nodes.find(item => item.id === state.selectedNode);
+        const node = sourceNodes.get(state.selectedNode) || projected;
         if (!node) {
-          details.append(htmlElement("p", "empty", "Select a module to read callers, callees, and tests."));
+          details.append(htmlElement("p", "empty", "Select a module to read its source evidence, connections, and related tests."));
           return;
         }
-        details.append(applyBoundaryStyle(htmlElement("p", "eyebrow detail-boundary", node.boundary), node.boundary));
-        details.append(htmlElement("h2", "detail-title", node.id));
+        details.append(applyBoundaryStyle(htmlElement("p", "detail-boundary", node.boundary), node.boundary));
+        details.append(htmlElement("h2", "detail-title", node.label || node.id));
         details.append(htmlElement("p", "detail-path", node.path));
-        const focus = htmlElement("button", "detail-action", "Focus connections");
-        focus.type = "button";
-        focus.addEventListener("click", () => focusConnections(node.id));
-        details.append(focus);
-        const blocks = [];
-        if (node.role) blocks.push(["Purpose", [node.role]]);
-        if (node.entrypoints?.length) blocks.push(["Starts at", node.entrypoints]);
-        if (node.callers?.length) blocks.push(["Callers", node.callers.map(item => `${item.id} · ${item.type}`)]);
-        if (node.callees?.length) blocks.push(["Callees", node.callees.map(item => `${item.id} · ${item.type}`)]);
-        if (node.constraints?.length) blocks.push(["Notes", node.constraints]);
-        if (node.evidence?.locations?.length) {
-          blocks.push(["Found in", node.evidence.locations.map(item => `${item.path}:${item.symbol}`)]);
+        const action = (label, run) => {
+          const button = htmlElement("button", "detail-action", label);
+          button.type = "button";
+          button.addEventListener("click", run);
+          details.append(button);
+        };
+        if (node._group) {
+          action("Open group ↗", () => navigate(node._group));
+          details.append(htmlElement("p", "detail-path", `${node._members.length} module${node._members.length === 1 ? "" : "s"}. Double-click the card or press Enter to explore.`));
+          node._members.slice(0, 30).forEach(id => {
+            const button = htmlElement("button", "detail-link", sourceNodes.get(id).label || id);
+            button.append(htmlElement("span", "", id));
+            button.addEventListener("click", () => revealNode(id));
+            details.append(button);
+          });
+          return;
         }
-        for (const [title, values] of blocks) {
-          if (!values.length) continue;
-          const block = htmlElement("div", "detail-block");
-          block.append(htmlElement("h3", "", title));
-          if (values.length === 1) block.append(htmlElement("p", "", values[0]));
-          else {
-            const list = htmlElement("ul");
-            values.forEach(value => list.append(htmlElement("li", "", value)));
-            block.append(list);
-          }
-          details.append(block);
+        action("Focus connections", () => focusConnections(node.id));
+        details.append(htmlElement("p", "detail-path", `${node.evidence.status} evidence · ${node.analysis || "example"}`));
+        if (node.entrypoints.length) {
+          details.append(htmlElement("h3", "detail-section-label", "Recognized entrypoints"));
+          node.entrypoints.forEach(entry => details.append(htmlElement("p", "detail-path", entry)));
         }
-        const tests = htmlElement("div", "detail-block test-list");
-        tests.append(htmlElement("h3", "", "Checks"));
-        if (node.tests.length) {
-          const list = htmlElement("ul");
-          node.tests.forEach(value => list.append(htmlElement("li", "", value)));
-          tests.append(list);
-        } else tests.append(htmlElement("p", "empty", "No related check was found."));
-        details.append(tests);
-        const flowNames = data.flows.filter(flow => flow.steps.includes(node.id)).map(flow => flow.trigger);
-        const flowBlock = htmlElement("div", "detail-block");
-        flowBlock.append(htmlElement("h3", "", "Saved paths"));
-        flowBlock.append(htmlElement("p", "", flowNames.length ? flowNames.join(" \u00b7 ") : "Not on a saved path."));
-        details.append(flowBlock);
+        details.append(htmlElement("h3", "detail-section-label", "Source evidence"));
+        node.evidence.locations.forEach(location => details.append(evidenceBlock(location)));
+        const relationships = sourceData.edges.filter(edge => edge.from === node.id || edge.to === node.id);
+        details.append(htmlElement("h3", "detail-section-label", `${relationships.length} connections · click to inspect`));
+        relationships.slice(0, 40).forEach(edge => {
+          const direction = edge.from === node.id ? "→" : "←";
+          const peer = edge.from === node.id ? edge.to : edge.from;
+          const button = htmlElement("button", "detail-link", `${direction} ${sourceNodes.get(peer)?.label || peer}`);
+          button.append(htmlElement("span", "", `${edge.type}${edge.type_only ? " · type only" : ""} · ${peer}`));
+          button.addEventListener("click", () => inspectEdge(edge));
+          details.append(button);
+        });
+        details.append(htmlElement("h3", "detail-section-label", `${node.tests.length} related tests`));
+        if (!node.tests.length) details.append(htmlElement("p", "empty", "No direct test reference was found."));
+        node.tests.forEach(test => {
+          const button = htmlElement("button", "detail-link", test);
+          button.addEventListener("click", () => revealNode(test));
+          details.append(button);
+        });
+        const gaps = sourceData.coverage.unresolved_references.filter(item => item.path === node.path);
+        if (gaps.length) {
+          details.append(htmlElement("h3", "detail-section-label", "Analysis limits for this file"));
+          gaps.forEach(gap => details.append(htmlElement("p", "detail-path", `${gap.reason} · line ${gap.line}`)));
+        }
+      }
+
+      function renderCardLegend() {
+        const legend = document.getElementById("card-legend");
+        legend.replaceChildren(htmlElement("p", "legend-title", "Visible groups"));
+        const visible = [...new Set(data.nodes.map(node => node.boundary))];
+        visible.slice(0, 6).forEach(boundary => {
+          const row = applyBoundaryStyle(htmlElement("div", "legend-row"), boundary);
+          row.append(htmlElement("span", "boundary-chip"), document.createTextNode(boundary));
+          legend.append(row);
+        });
+        if (visible.length > 6) legend.append(htmlElement("p", "legend-title", `+${visible.length - 6} in filters`));
       }
 
       function renderTypes() {
@@ -1654,10 +2107,11 @@
           checkbox.type = "checkbox";
           checkbox.checked = state.enabledTypes.has(type);
           checkbox.addEventListener("change", () => {
+            rememberView();
             if (checkbox.checked) state.enabledTypes.add(type);
             else state.enabledTypes.delete(type);
-            draw();
-            fitMap();
+            explorer.page = 0;
+            projectView(true);
           });
           label.append(checkbox, htmlElement("code", "type-key", TAGS[type] || "MODULE"), document.createTextNode(type));
           filters.append(label);
@@ -1666,14 +2120,6 @@
           const row = applyBoundaryStyle(htmlElement("div", "legend-row"), boundary);
           row.append(htmlElement("span", "boundary-chip"), document.createTextNode(boundary));
           boundaryLegend.append(row.cloneNode(true));
-        }
-        const cardLegend = document.getElementById("card-legend");
-        cardLegend.replaceChildren();
-        cardLegend.append(htmlElement("p", "legend-title", "groups"));
-        for (const boundary of boundaries) {
-          const row = applyBoundaryStyle(htmlElement("div", "legend-row"), boundary);
-          row.append(htmlElement("span", "boundary-chip"), document.createTextNode(boundary));
-          cardLegend.append(row);
         }
         for (const type of EDGE_TYPES) {
           const row = htmlElement("div", "legend-row");
@@ -1701,12 +2147,18 @@
           if (state.selectedNode && flow.steps.includes(state.selectedNode)) button.classList.add("related");
           button.append(htmlElement("small", "", `${flow.steps.join(" \u2192 ")} \u00b7 ${flow.outcome}`));
           button.addEventListener("click", () => {
+            rememberView();
             state.selectedFlow = state.selectedFlow === index ? null : index;
             state.selectedNode = null;
+            explorer.page = 0;
+            explorer.connection = null;
+            explorer.changes = false;
+            state.query = "";
+            document.getElementById("search").value = "";
             renderFlows();
             renderDetails();
             setPanel("right", true);
-            draw();
+            projectView(true);
           });
           list.append(button);
         });
@@ -1734,6 +2186,7 @@
         shell.dataset[`${name}Collapsed`] = String(collapsed);
         button.setAttribute("aria-expanded", String(!collapsed));
         if (collapsed && panel.contains(document.activeElement)) button.focus();
+        panel.inert = collapsed;
       }
 
       function togglePanel(name) {
@@ -1752,10 +2205,34 @@
         return true;
       }
 
-      document.getElementById("search").addEventListener("input", event => { state.query = event.target.value; draw(); });
+      let searchFrame = null;
+      document.getElementById("search").addEventListener("input", event => {
+        if (!state.query && event.target.value) rememberView("search");
+        if (state.query && !event.target.value && navigation.reason === "search") { previousView(); return; }
+        if (state.query && navigation.index < navigation.end) rememberView("search");
+        state.query = event.target.value;
+        state.selectedFlow = null;
+        explorer.connection = null;
+        explorer.page = 0;
+        if (searchFrame !== null) cancelAnimationFrame(searchFrame);
+        searchFrame = requestAnimationFrame(() => { projectView(false); searchFrame = null; });
+      });
+      document.getElementById("back-view").addEventListener("click", previousView);
+      document.getElementById("forward-view").addEventListener("click", nextView);
+      document.getElementById("groups-view").addEventListener("click", () => navigate("."));
+      document.getElementById("all-modules").addEventListener("click", () => navigate("all"));
+      document.getElementById("changes-view").addEventListener("click", () => { rememberView(); explorer.changes = !explorer.changes; explorer.page = 0; projectView(true); inspectChanges(); });
+      document.getElementById("coverage-view").addEventListener("click", inspectCoverage);
+      document.getElementById("page-prev").addEventListener("click", () => { rememberView(); explorer.page--; projectView(true); });
+      document.getElementById("page-next").addEventListener("click", () => { rememberView(); explorer.page++; projectView(true); });
+      document.addEventListener("keydown", () => { document.documentElement.dataset.input = "keyboard"; }, true);
+      document.addEventListener("pointerdown", () => { document.documentElement.dataset.input = "pointer"; }, true);
+      reduceMotion.addEventListener("change", () => { if (reduceMotion.matches) { finishSceneTransition(); const target = state.viewTarget; stopViewAnimation(); if (target) setView(target); document.getAnimations().forEach(animation => animation.cancel()); } });
+      svg.addEventListener("pointerdown", finishSceneTransition, true);
+      svg.addEventListener("wheel", finishSceneTransition, { capture: true, passive: true });
       document.getElementById("zoom-in").addEventListener("click", () => setZoom(1.2));
       document.getElementById("zoom-out").addEventListener("click", () => setZoom(1 / 1.2));
-      document.getElementById("fit").addEventListener("click", () => fitMap({ animate: true, overview: true }));
+      document.getElementById("fit").addEventListener("click", () => fitMap({ animate: !keyboardInput(), overview: true }));
       document.getElementById("focus-connections").addEventListener("click", () => focusConnections());
       document.getElementById("toggle-left").addEventListener("click", () => togglePanel("left"));
       document.getElementById("toggle-right").addEventListener("click", () => togglePanel("right"));
@@ -1765,8 +2242,9 @@
       const preventCanvasSelection = event => event.preventDefault();
       svg.addEventListener("selectstart", preventCanvasSelection);
       svg.addEventListener("dragstart", preventCanvasSelection);
-      svg.addEventListener("wheel", event => { event.preventDefault(); setZoom(event.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+      svg.addEventListener("wheel", event => { event.preventDefault(); const rect = svg.getBoundingClientRect(); setZoom(Math.exp(-Math.max(-100, Math.min(100, event.deltaY)) * .002), { x: event.clientX - rect.left, y: event.clientY - rect.top }, false); }, { passive: false });
       svg.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
         if (event.target.closest?.(".node")) return;
         stopViewAnimation();
         state.skipCanvasClick = false;
@@ -1799,7 +2277,10 @@
           } else selectNode(drag.id);
         }
         if (state.pan?.pointerId === event.pointerId) state.pan = null;
+        if (event.target.hasPointerCapture?.(event.pointerId)) event.target.releasePointerCapture(event.pointerId);
+        if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
       });
+      svg.addEventListener("pointercancel", () => { state.drag = null; state.pan = null; stopViewAnimation(); draw(); });
       svg.addEventListener("click", event => {
         if (state.skipCanvasClick) {
           state.skipCanvasClick = false;
@@ -1811,11 +2292,22 @@
           renderDetails();
           renderFlows();
           setPanel("right", true);
-          draw();
+          projectView(false);
         }
       });
       window.addEventListener("resize", refitCurrentView);
       document.addEventListener("keydown", event => {
+        const editing = event.target.closest?.("input, textarea, [contenteditable]");
+        if (!editing && event.altKey && event.key === "ArrowRight") { event.preventDefault(); nextView(); return; }
+        if (!editing && ((event.altKey && event.key === "ArrowLeft") || event.key === "Backspace")) {
+          event.preventDefault(); previousView(); return;
+        }
+        if (event.key === "Escape" && state.query) {
+          event.preventDefault();
+          if (navigation.reason === "search") previousView();
+          else { state.query = ""; document.getElementById("search").value = ""; projectView(false); }
+          return;
+        }
         if (event.key === "/" && !event.target.closest?.("input, textarea, [contenteditable]")) {
           event.preventDefault();
           document.getElementById("search").focus();
@@ -1823,10 +2315,10 @@
         }
         if (!event.defaultPrevented && event.key.toLowerCase() === "f" && state.selectedNode && !event.target.closest?.("input, button")) {
           event.preventDefault();
-          focusConnections();
+          focusConnections(state.selectedNode, { animate: false });
           return;
         }
-        if (event.key !== "Escape" || (state.selectedNode === null && state.selectedFlow === null)) return;
+        if (event.key !== "Escape") return;
         const selectedNode = state.selectedNode;
         const selectedFlow = state.selectedFlow;
         state.selectedNode = null;
@@ -1834,7 +2326,7 @@
         renderDetails();
         renderFlows();
         setPanel("right", true);
-        draw();
+        projectView(false);
         requestAnimationFrame(() => {
           if (selectedNode) viewport.querySelector(`[data-node-id="${CSS.escape(selectedNode)}"]`)?.focus();
           else if (selectedFlow !== null) document.querySelectorAll(".flow-button")[selectedFlow]?.focus();
@@ -1843,8 +2335,26 @@
 
       renderTypes();
       renderFlows();
-      draw();
-      requestAnimationFrame(() => fitMap({ overview: true }));
+      projectView(false);
+      setPanel("left", true);
+      setPanel("right", true);
+      const savedEntry = history.state?.codemap;
+      navigation.ready = true;
+      if (savedEntry) {
+        Object.assign(navigation, { index: savedEntry.index, end: savedEntry.end, reason: savedEntry.snapshot.reason });
+        restoreView(savedEntry.snapshot);
+      }
+      saveHistoryView();
+      // Native toolbar and mouse navigation share these same-document entries.
+      window.addEventListener("popstate", event => {
+        const entry = event.state?.codemap;
+        if (!entry) return;
+        const direction = entry.index < navigation.index ? -1 : 1;
+        Object.assign(navigation, { index: entry.index, end: Math.max(navigation.end, entry.end), reason: entry.snapshot.reason });
+        restoreView(entry.snapshot, direction);
+        saveHistoryView();
+      });
+      for (const event of ["click", "input", "keyup", "pointerup"]) document.addEventListener(event, queueHistorySave, true);
     })();
   </script>
 </body>

@@ -329,9 +329,12 @@ class CdpPage {
 
 
 function parseArgs(argv) {
-  const args = { browserExecutable: null, files: [] };
+  const args = { browserExecutable: null, screenshotDir: null, files: [] };
   for (let index = 0; index < argv.length; index += 1) {
-    if (argv[index] === "--browser") {
+    if (argv[index] === "--screenshot-dir") {
+      if (!argv[index + 1]) throw new Error("--screenshot-dir requires a path");
+      args.screenshotDir = path.resolve(argv[++index]);
+    } else if (argv[index] === "--browser") {
       if (!argv[index + 1]) throw new Error("--browser requires an executable path or command");
       args.browserExecutable = argv[index + 1];
       index += 1;
@@ -346,41 +349,215 @@ function parseArgs(argv) {
 }
 
 
-async function verifyFile(browser, file) {
+async function verifyFile(browser, file, screenshotDir) {
   const page = await browser.newPage({ width: 1280, height: 800 });
+  const selector = ".node[data-node-id]";
+  const settle = () => page.evaluateFunction(() => new Promise(resolve => setTimeout(resolve, 420)));
+  const checks = {};
+  const screenshots = [];
+  const capture = async suffix => {
+    if (!screenshotDir) return;
+    fs.mkdirSync(screenshotDir, { recursive: true });
+    const output = path.join(screenshotDir, `${path.basename(path.dirname(file))}-${suffix}.png`);
+    const screenshot = await page.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+    fs.writeFileSync(output, Buffer.from(screenshot.data, "base64"));
+    screenshots.push(output);
+  };
   try {
     await page.goto(pathToFileURL(file).href);
-    await page.waitForSelector(".node");
-    const probe = await page.evaluateFunction(() => ({
-      nodes: document.querySelectorAll(".node").length,
-      details: document.getElementById("details")?.textContent || "",
+    await page.waitForSelector(selector);
+    await settle();
+    const initial = await page.evaluateFunction(() => ({
+      nodes: document.querySelectorAll(".node[data-node-id]").length,
+      total: JSON.parse(document.getElementById("codemap-data").textContent).nodes.length,
       resources: performance.getEntriesByType("resource").map(entry => entry.name).filter(name => !name.startsWith("file:")),
     }));
-    await page.click(".node");
-    const selected = await page.evaluateFunction(() => ({
-      focused: document.querySelectorAll(".node.focus").length,
-      details: document.getElementById("details")?.textContent || "",
-    }));
-    const externalNetwork = page.network.filter(url => !url.startsWith("file:") && !url.startsWith("about:") && !url.startsWith("data:"));
-    const checks = {
-      nodesVisible: probe.nodes > 0,
-      clickSelects: selected.focused === 1 && selected.details.trim() !== probe.details.trim() && !selected.details.includes("Select a card"),
-      selfContained: probe.resources.length === 0 && externalNetwork.length === 0,
-      errors: page.errors.length === 0,
-    };
-    return {
-      file,
-      nodes: probe.nodes,
-      errors: page.errors,
-      network: externalNetwork,
-      checks,
-      ok: Object.values(checks).every(Boolean),
-    };
-  } finally {
-    await page.close();
-  }
+    checks.boundedView = initial.nodes > 0 && initial.nodes <= 20;
+    await capture("overview");
+    await page.click(selector);
+    await settle();
+    checks.clickSelects = await page.evaluateFunction(() => document.querySelectorAll('.node[aria-pressed="true"]').length === 1 && document.getElementById("details").textContent.includes("Source evidence") || document.getElementById("details").textContent.includes("Open group"));
+    checks.hoverPreservesGeometry = await page.evaluateFunction(() => {
+      const node = document.querySelector(".node[data-node-id]"), parent = node.parentElement;
+      const before = [...document.querySelectorAll(".node[data-node-id]")].map(n => n.getAttribute("transform"));
+      node.dispatchEvent(new PointerEvent("pointerenter"));
+      node.dispatchEvent(new PointerEvent("pointerleave"));
+      return node.parentElement === parent && JSON.stringify(before) === JSON.stringify([...document.querySelectorAll(".node[data-node-id]")].map(n => n.getAttribute("transform")));
+    });
+    await capture("selected");
+    if (await page.count(".edge-hit")) {
+      await page.click(".edge-hit");
+      checks.edgeEvidence = await page.evaluateFunction(() => document.getElementById("details").textContent.includes("Why this connection exists"));
+    }
+    await page.click("#groups-view");
+    await settle();
+    if (await page.count(".node[data-group]")) {
+      await capture("groups");
+      const group = await page.evaluateFunction(() => {
+        const node = document.querySelector(".node[data-group]"), box = node.getBoundingClientRect();
+        return { id: node.dataset.group, x: box.x + box.width / 2, y: box.y + box.height / 2, camera: document.getElementById("viewport").getAttribute("transform") };
+      });
+      for (const clickCount of [1, 2]) {
+        await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: group.x, y: group.y, button: "left", clickCount });
+        await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: group.x, y: group.y, button: "left", clickCount });
+      }
+      checks.sceneEntry = await page.evaluateFunction(() => {
+        const outgoing = document.querySelector('[data-scene="outgoing"]');
+        const incoming = document.getElementById("viewport").parentElement;
+        const exit = outgoing?.getAnimations()[0], enter = incoming.getAnimations()[0];
+        if (!exit || !enter) return false;
+        for (const animation of [exit, enter]) { animation.pause(); animation.currentTime = 80; }
+        return exit.effect.getKeyframes().at(-1).transform === "scale(1.16)" && enter.effect.getKeyframes()[0].transform === "scale(0.86)"
+          && Number(getComputedStyle(outgoing).opacity) > 0 && Number(getComputedStyle(incoming).opacity) < 1;
+      });
+      await capture("level-transition");
+      await page.evaluateFunction(() => document.getAnimations().filter(animation => animation.playState === "paused").forEach(animation => animation.play()));
+      await settle();
+      checks.nativeDoubleClickOpensGroup = await page.evaluateFunction(id => document.querySelector("#breadcrumbs button:last-child").textContent === id.split("/").at(-1), group.id);
+      await page.click("#zoom-in");
+      await settle();
+      const destination = await page.evaluateFunction(() => ({ camera: document.getElementById("viewport").getAttribute("transform"), path: document.getElementById("breadcrumbs").textContent }));
+      await page.click("#back-view");
+      checks.sceneExit = await page.evaluateFunction(async () => {
+        for (let attempt = 0; attempt < 20 && !document.querySelector('[data-scene="outgoing"]'); attempt++) await new Promise(requestAnimationFrame);
+        const exit = document.querySelector('[data-scene="outgoing"]')?.getAnimations()[0];
+        const enter = document.getElementById("viewport").parentElement.getAnimations()[0];
+        return exit?.effect.getKeyframes().at(-1).transform === "scale(0.86)" && enter?.effect.getKeyframes()[0].transform === "scale(1.16)";
+      });
+      await settle();
+      checks.backRestoresCamera = await page.evaluateFunction(before => document.getElementById("viewport").getAttribute("transform") === before && document.querySelectorAll(".node[data-group]").length > 0, group.camera);
+      await page.click("#forward-view");
+      await settle();
+      checks.forwardRestoresCamera = await page.evaluateFunction(saved => document.getElementById("viewport").getAttribute("transform") === saved.camera && document.getElementById("breadcrumbs").textContent === saved.path, destination);
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowLeft", code: "ArrowLeft", modifiers: 1, windowsVirtualKeyCode: 37 });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowLeft", code: "ArrowLeft", modifiers: 1, windowsVirtualKeyCode: 37 });
+      await settle();
+      checks.historyShortcut = await page.evaluateFunction(() => !document.getElementById("forward-view").disabled);
+      const browserHistory = await page.send("Page.getNavigationHistory");
+      await page.send("Page.navigateToHistoryEntry", { entryId: browserHistory.entries[browserHistory.currentIndex + 1].id });
+      await settle();
+      checks.browserForwardRestoresView = await page.evaluateFunction(saved => document.getElementById("viewport").getAttribute("transform") === saved.camera && document.getElementById("breadcrumbs").textContent === saved.path, destination);
+      await page.send("Page.navigateToHistoryEntry", { entryId: browserHistory.entries[browserHistory.currentIndex].id });
+      await settle();
+      checks.browserBackRestoresView = await page.evaluateFunction(before => document.getElementById("viewport").getAttribute("transform") === before && document.querySelectorAll(".node[data-group]").length > 0, group.camera);
+      for (const button of ["forward", "back"]) {
+        await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 640, y: 110, button, clickCount: 1 });
+        await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 640, y: 110, button, clickCount: 1 });
+        await settle();
+        checks[`mouse${button}RestoresView`] = await page.evaluateFunction((saved, direction, before) => direction === "forward"
+          ? document.getElementById("viewport").getAttribute("transform") === saved.camera && document.getElementById("breadcrumbs").textContent === saved.path
+          : document.getElementById("viewport").getAttribute("transform") === before && document.querySelectorAll(".node[data-group]").length > 0, destination, button, group.camera);
+      }
+      await page.click("#all-modules");
+      checks.newRouteClearsForward = await page.evaluateFunction(() => document.getElementById("forward-view").disabled);
+    }
+    await page.click("#coverage-view");
+    checks.coverage = await page.evaluateFunction(() => document.getElementById("details").textContent.includes("Analysis coverage"));
+    await page.click("#changes-view");
+    checks.changes = await page.evaluateFunction(() => document.getElementById("details").textContent.includes("Architecture changes"));
+    await page.click("#all-modules");
+    checks.allClearsChangeFilter = await page.evaluateFunction(() => document.getElementById("changes-view").getAttribute("aria-pressed") === "false");
+    await settle();
+    if (initial.total > 20) {
+      await capture("paged");
+      const before = await page.evaluateFunction(() => [...document.querySelectorAll(".node[data-node-id]")].map(n => n.dataset.nodeId));
+      await page.click("#page-next");
+      const after = await page.evaluateFunction(() => [...document.querySelectorAll(".node[data-node-id]")].map(n => n.dataset.nodeId));
+      checks.pagination = before.length === 20 && after.length > 0 && after.length <= 20 && !after.some(id => before.includes(id));
+      await page.click("#breadcrumbs button");
+      const group = await page.count(".node[data-group]");
+      if (group) {
+        await page.evaluateFunction(() => { const node = document.querySelector(".node[data-group]"); node.focus(); });
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+        checks.hierarchyKeyboard = await page.evaluateFunction(() => document.getElementById("breadcrumbs").querySelectorAll("button").length > 1 && document.activeElement.matches(".node[data-node-id]"));
+      }
+    }
+    await page.evaluateFunction(() => { const search = document.getElementById("search"); search.value = "__no_such_module__"; search.dispatchEvent(new Event("input", { bubbles: true })); });
+    await settle();
+    checks.emptySearch = await page.evaluateFunction(() => document.querySelectorAll(".node[data-node-id]").length === 0 && !document.getElementById("empty-view").hidden);
+    await page.click("#all-modules");
+    if (await page.count(".flow-button")) {
+      await page.click("#toggle-left");
+      await page.click(".flow-button");
+      checks.flowProjection = await page.evaluateFunction(() => {
+        const flow = JSON.parse(document.getElementById("codemap-data").textContent).flows[0];
+        const ids = [...document.querySelectorAll(".node[data-node-id]")].map(n => n.dataset.nodeId);
+        return [...new Set(flow.steps)].every(id => ids.includes(id)) && ids.length === new Set(flow.steps).size;
+      });
+      await page.click(selector);
+      checks.flowSelectionKeepsContext = await page.evaluateFunction(() => document.querySelectorAll(".flow-button.active").length === 1);
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      checks.escapeRestoresView = await page.evaluateFunction(() => document.querySelectorAll(".flow-button.active").length === 0 && !document.getElementById("breadcrumbs").textContent.includes("Call path"));
+      await page.click("#toggle-left");
+    }
+    const wanted = await page.evaluateFunction(() => JSON.parse(document.getElementById("codemap-data").textContent).nodes.at(-1).id);
+    await page.evaluateFunction(value => { const search = document.getElementById("search"); search.value = value; search.dispatchEvent(new Event("input", { bubbles: true })); }, wanted);
+    await settle();
+    checks.globalSearch = await page.evaluateFunction(value => [...document.querySelectorAll(".node[data-node-id]")].some(n => n.dataset.nodeId === value), wanted);
+    await page.click("#all-modules");
+    await settle();
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1260, y: 450, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1260, y: 450, button: "left", clickCount: 1 });
+    const animation = await page.evaluateFunction(async () => {
+      const viewport = document.getElementById("viewport");
+      const initial = viewport.getAttribute("transform");
+      document.getElementById("zoom-in").click(); document.getElementById("zoom-in").click(); document.getElementById("zoom-in").click();
+      await new Promise(resolve => setTimeout(resolve, 90));
+      const during = viewport.getAttribute("transform");
+      await new Promise(resolve => setTimeout(resolve, 350));
+      return { initial, during, final: viewport.getAttribute("transform") };
+    });
+    checks.retargetedZoom = animation.initial !== animation.during && animation.during !== animation.final && !animation.final.includes("NaN");
+    const panPoint = await page.evaluateFunction(() => {
+      for (let y = 140; y < 700; y += 40) for (let x = 40; x < 1200; x += 40) {
+        if ([[0,0],[-20,0],[20,0],[0,-20],[0,20]].every(([dx,dy]) => document.elementFromPoint(x+dx,y+dy)?.matches("#map-svg, .map-bg"))) return {x,y};
+      }
+      throw new Error("no clear canvas area found for pan interaction");
+    });
+    await page.click("#zoom-out");
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...panPoint, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: panPoint.x + 30, y: panPoint.y + 20, button: "left", buttons: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: panPoint.x + 30, y: panPoint.y + 20, button: "left", clickCount: 1 });
+    checks.panCancelsCamera = await page.evaluateFunction(async () => {
+      const viewport = document.getElementById("viewport"), immediate = viewport.getAttribute("transform");
+      await new Promise(resolve => setTimeout(resolve, 330));
+      return immediate === viewport.getAttribute("transform");
+    });
+    await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    checks.keyboardCamera = await page.evaluateFunction(async () => {
+      document.getElementById("zoom-out").click();
+      const viewport = document.getElementById("viewport"), immediate = viewport.getAttribute("transform");
+      await new Promise(resolve => setTimeout(resolve, 80));
+      return immediate === viewport.getAttribute("transform") && document.getElementById("details").inert;
+    });
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1240, y: 440, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1240, y: 440, button: "left", clickCount: 1 });
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    const reduced = await page.evaluateFunction(async () => {
+      document.getElementById("zoom-out").click();
+      const viewport = document.getElementById("viewport"), immediate = viewport.getAttribute("transform");
+      await new Promise(resolve => setTimeout(resolve, 80));
+      return { immediate, final: viewport.getAttribute("transform"), media: matchMedia("(prefers-reduced-motion: reduce)").matches, running: document.getAnimations().filter(animation => animation.playState === "running").map(animation => ({ target: animation.effect?.target?.outerHTML?.slice(0, 180), frames: animation.effect?.getKeyframes() })) };
+    });
+    checks.reducedMotion = reduced.media && reduced.immediate === reduced.final && reduced.running.length === 0;
+    await page.click("#groups-view");
+    checks.reducedSceneMotion = await page.evaluateFunction(() => !document.querySelector('[data-scene="outgoing"]') && document.getElementById("viewport").parentElement.getAnimations().length === 0);
+    await page.send("Emulation.setEmulatedMedia", { features: [] });
+    await page.click("#all-modules");
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1260, y: 450, button: "left", clickCount: 1 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 1260, y: 450, button: "left", clickCount: 1 });
+    checks.sceneInterrupted = await page.evaluateFunction(() => !document.querySelector('[data-scene="outgoing"]') && document.getElementById("viewport").parentElement.getAnimations().length === 0);
+    await page.click("#fit");
+    await settle();
+    const externalNetwork = page.network.filter(url => !/^(file:|about:|data:)/.test(url));
+    checks.selfContained = initial.resources.length === 0 && externalNetwork.length === 0;
+    checks.errors = page.errors.length === 0;
+    return { file, nodes: initial.nodes, totalNodes: initial.total, checks, animation, reduced, screenshots, errors: page.errors, network: externalNetwork, ok: Object.values(checks).every(Boolean) };
+  } finally { await page.close(); }
 }
-
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
@@ -389,7 +566,7 @@ async function main() {
   await browser.start();
   try {
     const results = [];
-    for (const file of args.files) results.push(await verifyFile(browser, file));
+    for (const file of args.files) results.push(await verifyFile(browser, file, args.screenshotDir));
     const output = { browser: browserExecutable, transport: "cdp-pipe", ok: results.every(result => result.ok), results };
     process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     process.exitCode = output.ok ? 0 : 1;

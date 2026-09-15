@@ -8,37 +8,21 @@ const { resolveBrowserExecutable, CdpPipe } = require("../SKILLS/maintain-code-m
 
 const ROOT = path.resolve(__dirname, "..");
 const CATALOG = path.join(ROOT, "examples", "catalog.json");
-const OUT_DIR = path.join(ROOT, "docs", "examples");
-const VIEWPORT = { width: 1440, height: 900 };
+const outputFlag = process.argv.indexOf("--output-dir");
+const OUT_DIR = outputFlag >= 0 ? path.resolve(process.argv[outputFlag + 1]) : path.join(ROOT, ".scratch", "screenshots", "codemap-gallery");
+const VIEWPORT = { width: 1280, height: 800 };
 
 
 async function prepareGalleryView(page) {
-  await page.waitForSelector(".node");
+  await page.waitForSelector(".node[data-node-id]");
   await page.evaluateFunction(() => new Promise((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }));
-  await page.evaluateFunction(() => {
-    const hide = (selector) => {
-      document.querySelectorAll(selector).forEach((node) => {
-        node.style.setProperty("display", "none", "important");
-      });
-    };
-    hide(".skip, .left, .right, .toolbar, .card-legend, .status-line");
-    const shell = document.getElementById("app-shell");
-    if (shell) {
-      shell.style.setProperty("grid-template-columns", "1fr", "important");
-      shell.style.setProperty("grid-template-rows", "1fr", "important");
-    }
-    const map = document.querySelector(".map-shell");
-    if (map) {
-      map.style.setProperty("min-height", "100vh", "important");
-    }
-    document.getElementById("fit")?.click();
-  });
+  await page.click("#fit");
   await page.evaluateFunction(() => new Promise((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(resolve));
   }));
-  await new Promise((resolve) => setTimeout(resolve, 250));
+  await new Promise((resolve) => setTimeout(resolve, 400));
 }
 
 
@@ -52,7 +36,7 @@ async function captureMap(page, outputPath) {
       y: Math.max(0, rect.y),
       width: Math.ceil(rect.width),
       height: Math.ceil(rect.height),
-      nodes: document.querySelectorAll(".node").length,
+      nodes: document.querySelectorAll(".node[data-node-id]").length,
       title: document.getElementById("repo-name")?.textContent || "",
     };
   });
@@ -83,7 +67,7 @@ async function main() {
   await page.send("Emulation.setDeviceMetricsOverride", {
     width: VIEWPORT.width,
     height: VIEWPORT.height,
-    deviceScaleFactor: 2,
+    deviceScaleFactor: 1,
     mobile: false,
   });
   try {

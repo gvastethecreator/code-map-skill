@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install syntax parsers
+        run: python -m pip install -r SKILLS/maintain-code-map/requirements.txt
       - name: Validate package
         run: python scripts/validate_package.py
       - name: Unit tests

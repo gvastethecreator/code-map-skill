@@ -1,116 +1,62 @@
 ---
 name: maintain-code-map
-description: "Code map: generate or refresh evidence-backed repository map and lock; preflight, stale checks, architecture."
+description: "Build or refresh a source-backed repository code map, check map freshness, explain transitive change impact, or compare architecture changes. Use for docs/codemap artifacts and their interactive HTML. Do not use for geographic maps, generic diagrams, or product implementation."
 license: MIT
 ---
 
 # Maintain Code Map
 
-Create one evidence-backed model of the current repository. Agents read Markdown first; humans open the published HTML.
+Keep one source model and four matching artifacts under `docs/codemap/`: JSON for evidence, Markdown for quick reading, HTML for exploration, and a lock for freshness and integrity. Read [artifact-contract.md](references/artifact-contract.md) before generating or validating a map. For renderer work, also read [diagram-grammar.md](references/diagram-grammar.md).
 
-Read [references/artifact-contract.md](references/artifact-contract.md) before creating or validating artifacts. HTML template changes: also [references/diagram-grammar.md](references/diagram-grammar.md).
+## Setup
 
-## Process
+Use Python 3.11+ and Git. Install this folder's `requirements.txt` with the same interpreter that runs the tool. Python uses its built-in AST; the other supported languages use pinned Tree-sitter grammars. Missing parsers are an error, never a reason to use text matching as source evidence. Node and Chrome, Edge, or Chromium are needed only for browser verification.
 
-1. Set the boundary.
-   - Resolve the repository root and read its instructions and architecture documents.
-   - Inspect `git status -sb`, the current commit, tracked files, build manifests, entrypoints, and tests.
-   - Exclude vendor, dependency, build, distribution, cache, generated, coverage, `.obsidian`, `.vscode`, and `.agents` directories.
-   - Do not modify product code. Write only under `docs/codemap/` in the target repository.
-   - Done: scan scope and exclusions are explicit.
+```powershell
+python -m pip install -r <skill-root>/requirements.txt
+```
 
-2. Measure freshness before analysis.
-   - If `docs/codemap/codemap.lock` exists, run `codemap_tool.py status` before regeneration.
-   - Record each changed, new, and removed module from the status output. No lock: treat all scanned modules as new.
-   - Treat fingerprint or module drift as stale.
-   - Report `source_commit` drift separately. A later commit that only adds the map is expected and does not make fingerprints stale.
-   - Report dirty-state drift. If module fingerprints still match, do not call the map stale.
-   - Done: stale-module list is saved for the final report.
+## Workflow
 
-3. Build the evidence model.
-   - Evidence: tracked source language files, package manifests, and `SKILL.md`. Do not parse wiki, docs, HTML dumps, or binary assets as the import graph.
-   - No source language files: fall back to tracked text files so the generator still runs.
-   - Select no more than 20 primary nodes. Group low-level files under the module that owns them. Include major modules, services, databases, queues, interfaces, and external dependencies.
-   - Trace calls and data movement through imports, calls, reads, writes, publishes, and subscriptions.
-   - Add up to five real end-to-end flows. If the generator cannot name a real trigger, omit flows.
-   - Use exact source paths and literal symbols for verified evidence. Cap evidence locations at 3. If source evidence does not prove the relationship, mark the edge `unknown`.
-   - Do not infer a relationship from names, folder proximity, or architecture prose alone.
-   - Large batches: `codemap_tool.py build` for a conservative baseline in one process. Keep individual generate, markdown, render, lock, validate, and publish commands for debugging.
-   - Drive-wide first pass: `generate_drive_maps.py` without `--write` to inspect scope, then repeat with `--write`. The drive command publishes JSON, Markdown, HTML, and lock.
-   - Review automatic roles and flows against the repository entrypoints before publication.
-   - If the analyzer reports insufficient evidence, leave the repo unchanged and report it as blocked.
-   - Done: every node and verified edge has source evidence.
-
-4. Generate the versioned artifacts together.
-   - Prefer `codemap_tool.py build`. It writes, validates, and publishes JSON, Markdown, HTML, and lock in one process.
-   - Debug individual commands: create `docs/codemap/.staging/`. Write `codemap.json` first per the artifact contract. One UTC generation time and current `HEAD` as `source_commit` / `generated_from_commit`. Then `markdown`, `render`, `lock` (same scan scope, exclusions, generation time), `validate` against staging.
-   - Capture a no-index diff from each current artifact to its staged replacement before publishing. Missing current artifact: platform null device as the old file.
-   - `publish` only after staging validation passes. Do not hand-edit one published artifact without regenerating json, md, html, and lock.
-   - Done: published Markdown, JSON, HTML, and lock describe the same repository state.
-
-5. Smoke-check the HTML after render.
-   - Open the file directly, without a server.
-   - Run `verify_codemap_browser.cjs` at final integration when the HTML renderer or interaction changed, or browser proof was explicitly requested: nodes visible, click selects, no network. Routine map-data updates use the build's structural validation without an extra browser gate.
-   - If browser detection fails, pass `--browser <executable>` or set `CODEMAP_BROWSER_EXECUTABLE`.
-   - Done: static file works with network access disabled.
-
-6. Report the result.
-   - List created or modified files; stale modules from the pre-generation status; remaining `unknown` edges; each validation result and any check that did not run.
-   - Show the tracked Git diff and the captured no-index diff for untracked artifacts.
-   - Do not stage artifacts only to make Git show a diff.
-   - Do not claim runtime or browser proof from static validation.
-   - Done: report separates verified facts, unknowns, and unrun checks.
-
-Agent read order: `status` against the lock, then `codemap.md`, then `codemap_tool.py impact --module <id-or-path>` or the JSON for `path:symbol` evidence.
+1. Resolve the repository root, read its instructions, and inspect Git state and existing architecture docs. Preserve unrelated work. This workflow writes only under the target's `docs/codemap/`; do not edit product code or stage files to make them discoverable.
+2. Run `status` before rebuilding. Save its changed, new, removed, and renamed paths. Source, policy, analyzer, schema, and artifact drift make the map stale; commit or dirty-state metadata alone do not. An incomplete publication requires `recover` after its writer exits.
+3. Run `build` to stage all four artifacts and capture review diffs. The default inventory includes tracked and nonignored untracked files. Use `--inventory tracked` only when the scope calls for it; report omitted untracked files. Repeat `--scope` and `--exclude` as needed, or persist them in `docs/codemap/config.json`.
+4. Review `.review/architecture.json`, the four `.review/*.diff` files, coverage gaps, and representative source locations. Review recognized triggers and call paths against the source. Keep unsupported or unresolved constructs visible. Partial analysis may be useful; never describe it as exhaustive. Do not add inferred roles or flows to the generated JSON. Put reviewed boundary names and source-matching flow annotations in `config.json`, then rebuild.
+5. Run `publish`. It revalidates current source, serializes writers, and uses a recovery journal to replace the four files. For an already authorized unattended batch, `build --publish` performs validation and diff capture before publication. It does not substitute for source or visual review.
+6. At final integration, run the bundled browser verifier when the HTML renderer or interactions changed, or browser proof was requested. Inspect a screenshot as well for visual changes. Routine source-only regeneration uses structural validation. Report any unavailable browser proof precisely.
+7. Report written artifacts, pre-build drift, coverage and unresolved references, checks run, and remaining limits. Keep static source evidence, runtime proof, and browser proof distinct. Show no-index diffs for new artifacts; never stage them just to inspect a diff.
 
 ## Commands
 
-Set `<skill-root>` to this skill directory.
+Set `<skill-root>` to this installed folder. Commands work from another directory when `--repo` is explicit.
 
 ```powershell
-python <skill-root>/scripts/codemap_tool.py status --repo . --lock docs/codemap/codemap.lock
-
-python <skill-root>/scripts/codemap_tool.py build --repo . --generated-at <utc-time>
-
-python <skill-root>/scripts/generate_repository_map.py --repo . --output docs/codemap/.staging/codemap.json --generated-at <utc-time>
-
-python <skill-root>/scripts/codemap_tool.py markdown --repo . --json docs/codemap/.staging/codemap.json --output docs/codemap/.staging/codemap.md
-
-python <skill-root>/scripts/codemap_tool.py render --repo . --json docs/codemap/.staging/codemap.json --output docs/codemap/.staging/codemap.html
-
-python <skill-root>/scripts/generate_drive_maps.py --root <workspace-parent>
-
-python <skill-root>/scripts/generate_drive_maps.py --root <workspace-parent> --write
-
-python <skill-root>/scripts/generate_drive_maps.py --root <workspace-parent> --write --refresh-stale
-
-python <skill-root>/scripts/generate_drive_maps.py --root <workspace-parent> --write --refresh-stale --rerender-existing
-
-python <skill-root>/scripts/codemap_tool.py lock --repo . --scope src --scope tests --exclude docs/codemap --generated-at <utc-time> --output docs/codemap/.staging/codemap.lock
-
-python <skill-root>/scripts/codemap_tool.py validate --repo . --dir docs/codemap/.staging
-
-python <skill-root>/scripts/codemap_tool.py publish --repo . --staging docs/codemap/.staging --target docs/codemap
-
-python <skill-root>/scripts/codemap_tool.py impact --repo . --json docs/codemap/codemap.json --module src/api
-
-python <skill-root>/scripts/codemap_tool.py render --repo . --json docs/codemap/codemap.json --output docs/codemap/codemap.html
-
-python <skill-root>/scripts/codemap_tool.py validate --repo . --dir docs/codemap --html
-
-node <skill-root>/scripts/verify_codemap_browser.cjs docs/codemap/codemap.html
-
-node <skill-root>/scripts/verify_codemap_browser.cjs --browser <chrome-or-chromium> docs/codemap/codemap.html
+python <skill-root>/scripts/codemap_tool.py status --repo <repo>
+python <skill-root>/scripts/codemap_tool.py build --repo <repo> --scope src --scope tests
+python <skill-root>/scripts/codemap_tool.py validate --repo <repo> --dir docs/codemap/.staging
+python <skill-root>/scripts/codemap_tool.py publish --repo <repo>
+python <skill-root>/scripts/codemap_tool.py recover --repo <repo>
+python <skill-root>/scripts/codemap_tool.py impact --repo <repo> --module src/api --direction callers --depth 3 --format markdown
+python <skill-root>/scripts/codemap_tool.py impact --repo <repo> --changed
+python <skill-root>/scripts/codemap_tool.py diff --repo <repo> --before docs/codemap/codemap.json --after docs/codemap/.staging/codemap.json
+node <skill-root>/scripts/verify_codemap_browser.cjs <repo>/docs/codemap/codemap.html
 ```
 
-Repeat `--scope` and `--exclude` for the repository. Use `--scope .` only if root-level grouping gives useful module fingerprints.
+Agent read order: `status`, `codemap.md`, then `impact` or JSON evidence. Impact reports possible static reachability, related tests with reasons, and saved-map freshness. It does not prove runtime effects or that tests pass. Removed files can be reported as missing from the saved generation.
+
+For a drive inventory, use `generate_drive_maps.py --root <workspace-parent>` first. Add `--write` only for the requested batch. `--refresh-stale` rebuilds stale maps. The four artifacts remain one publication unit.
+
+## Evidence and navigation
+
+Retain every included file and distinct external package in JSON. HTML projects at most 20 cards per page, with folder groups, breadcrumbs, global search, filters, and connection views. Grouping is navigation, not inferred architecture. Inspect a node or cable to see why it exists. Coverage lists missing evidence; Changes lists added and removed relationships, boundary changes, and new cycles.
+
+A verified edge needs a parsed source construct, its literal span, source digest, extractor, and resolved target. Each edge keeps three representative locations and a full evidence count. Missing local targets remain unresolved references. Documents prove explicit links only; they do not prove runtime calls. Default roles remain `module` until source proves a recognized interface. Call paths need a recognized trigger and resolved calls; an import chain alone is not a flow.
 
 ## Resources
 
-- `references/artifact-contract.md`: JSON, Markdown, HTML, lock, and report contracts.
-- `references/diagram-grammar.md`: visual rules for the published HTML view.
-- `scripts/codemap_tool.py`: freshness, Markdown, impact, HTML render, in-process build, publishing, and validation.
-- `scripts/generate_repository_map.py`: conservative source-file baseline. Prefer `codemap_tool.py build`.
-- `scripts/generate_drive_maps.py`: Git-root inventory. Publishes validated json, md, html, and lock across the drive.
-- `scripts/verify_codemap_browser.cjs`: optional Chrome DevTools Protocol smoke check after HTML render.
-- `assets/codemap-template.html`: self-contained interactive browser template.
+- [artifact-contract.md](references/artifact-contract.md): schema, resolver limits, configuration, publication recovery, and validation.
+- [diagram-grammar.md](references/diagram-grammar.md): visual and motion contract.
+- `scripts/codemap_tool.py`: status, stage, publish, recover, validate, impact, and diff.
+- `scripts/generate_repository_map.py`: source extraction without publication.
+- `scripts/verify_codemap_browser.cjs`: offline browser checks.
+- `assets/codemap-template.html`: self-contained renderer.

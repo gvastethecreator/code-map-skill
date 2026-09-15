@@ -1,4 +1,124 @@
 {
+  "schema_version": 2,
+  "example": true,
+  "hierarchy": [
+    {
+      "id": ".",
+      "parent": null,
+      "children": [
+        {
+          "kind": "group",
+          "id": "External"
+        },
+        {
+          "kind": "group",
+          "id": "bindings"
+        },
+        {
+          "kind": "group",
+          "id": "src"
+        }
+      ]
+    },
+    {
+      "id": "External",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "node",
+          "id": "billing-legacy"
+        }
+      ]
+    },
+    {
+      "id": "bindings",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "bindings/d1"
+        },
+        {
+          "kind": "group",
+          "id": "bindings/kv"
+        },
+        {
+          "kind": "group",
+          "id": "bindings/queue"
+        },
+        {
+          "kind": "group",
+          "id": "bindings/r2"
+        }
+      ]
+    },
+    {
+      "id": "bindings/d1",
+      "parent": "bindings",
+      "children": [
+        {
+          "kind": "node",
+          "id": "sessions-d1"
+        }
+      ]
+    },
+    {
+      "id": "bindings/kv",
+      "parent": "bindings",
+      "children": [
+        {
+          "kind": "node",
+          "id": "config-kv"
+        }
+      ]
+    },
+    {
+      "id": "bindings/queue",
+      "parent": "bindings",
+      "children": [
+        {
+          "kind": "node",
+          "id": "email-queue"
+        }
+      ]
+    },
+    {
+      "id": "bindings/r2",
+      "parent": "bindings",
+      "children": [
+        {
+          "kind": "node",
+          "id": "media-r2"
+        }
+      ]
+    },
+    {
+      "id": "src",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "node",
+          "id": "auth-do"
+        },
+        {
+          "kind": "node",
+          "id": "rate-do"
+        },
+        {
+          "kind": "node",
+          "id": "worker"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "status": "illustrative",
+    "analyzed_files": 0,
+    "included_files": 8,
+    "unresolved_references": [],
+    "omitted_untracked": [],
+    "excluded": []
+  },
   "generated_at": "2026-08-16T22:00:00Z",
   "generated_from_commit": "0000000000000000000000000000000000000000",
   "scope": [
@@ -28,14 +148,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/auth-do.ts",
             "symbol": "AuthObject"
           }
         ]
-      }
+      },
+      "parent": "src"
     },
     {
       "id": "billing-legacy",
@@ -54,14 +175,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "vendor/billing",
             "symbol": "createInvoice"
           }
         ]
-      }
+      },
+      "parent": "External"
     },
     {
       "id": "config-kv",
@@ -80,14 +202,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "bindings/kv/config.ts",
             "symbol": "CONFIG"
           }
         ]
-      }
+      },
+      "parent": "bindings/kv"
     },
     {
       "id": "email-queue",
@@ -106,14 +229,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "bindings/queue/email.ts",
             "symbol": "EMAIL"
           }
         ]
-      }
+      },
+      "parent": "bindings/queue"
     },
     {
       "id": "media-r2",
@@ -132,14 +256,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "bindings/r2/media.ts",
             "symbol": "MEDIA"
           }
         ]
-      }
+      },
+      "parent": "bindings/r2"
     },
     {
       "id": "rate-do",
@@ -158,14 +283,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/rate-do.ts",
             "symbol": "RateLimiter"
           }
         ]
-      }
+      },
+      "parent": "src"
     },
     {
       "id": "sessions-d1",
@@ -192,14 +318,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "bindings/d1/schema.sql",
             "symbol": "sessions"
           }
         ]
-      }
+      },
+      "parent": "bindings/d1"
     },
     {
       "id": "worker",
@@ -248,14 +375,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/index.ts",
             "symbol": "fetch"
           }
         ]
-      }
+      },
+      "parent": "src"
     }
   ],
   "edges": [
@@ -264,7 +392,7 @@
       "to": "sessions-d1",
       "type": "writes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/auth-do.ts",
@@ -278,7 +406,7 @@
       "to": "auth-do",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/index.ts",
@@ -301,7 +429,7 @@
       "to": "config-kv",
       "type": "reads",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/config.ts",
@@ -315,7 +443,7 @@
       "to": "email-queue",
       "type": "publishes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/mail.ts",
@@ -329,7 +457,7 @@
       "to": "media-r2",
       "type": "writes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/media.ts",
@@ -343,7 +471,7 @@
       "to": "rate-do",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/index.ts",
@@ -357,7 +485,7 @@
       "to": "sessions-d1",
       "type": "reads",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/session.ts",
@@ -371,7 +499,7 @@
       "to": "sessions-d1",
       "type": "writes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "src/session.ts",

@@ -1,4 +1,144 @@
 {
+  "schema_version": 2,
+  "example": true,
+  "hierarchy": [
+    {
+      "id": ".",
+      "parent": null,
+      "children": [
+        {
+          "kind": "group",
+          "id": "External"
+        },
+        {
+          "kind": "group",
+          "id": "apps"
+        },
+        {
+          "kind": "group",
+          "id": "infra"
+        },
+        {
+          "kind": "group",
+          "id": "workers"
+        }
+      ]
+    },
+    {
+      "id": "External",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "node",
+          "id": "mailgun"
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "apps/ingest"
+        }
+      ]
+    },
+    {
+      "id": "apps/ingest",
+      "parent": "apps",
+      "children": [
+        {
+          "kind": "node",
+          "id": "audit-log"
+        },
+        {
+          "kind": "node",
+          "id": "ingest-api"
+        },
+        {
+          "kind": "node",
+          "id": "schema-guard"
+        }
+      ]
+    },
+    {
+      "id": "infra",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "infra/nats"
+        },
+        {
+          "kind": "group",
+          "id": "infra/postgres"
+        }
+      ]
+    },
+    {
+      "id": "infra/nats",
+      "parent": "infra",
+      "children": [
+        {
+          "kind": "node",
+          "id": "event-bus"
+        }
+      ]
+    },
+    {
+      "id": "infra/postgres",
+      "parent": "infra",
+      "children": [
+        {
+          "kind": "node",
+          "id": "warehouse-db"
+        }
+      ]
+    },
+    {
+      "id": "workers",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "workers/notify"
+        },
+        {
+          "kind": "group",
+          "id": "workers/stock"
+        }
+      ]
+    },
+    {
+      "id": "workers/notify",
+      "parent": "workers",
+      "children": [
+        {
+          "kind": "node",
+          "id": "notify-worker"
+        }
+      ]
+    },
+    {
+      "id": "workers/stock",
+      "parent": "workers",
+      "children": [
+        {
+          "kind": "node",
+          "id": "stock-worker"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "status": "illustrative",
+    "analyzed_files": 0,
+    "included_files": 8,
+    "unresolved_references": [],
+    "omitted_untracked": [],
+    "excluded": []
+  },
   "generated_at": "2026-08-16T22:00:00Z",
   "generated_from_commit": "0000000000000000000000000000000000000000",
   "scope": [
@@ -24,14 +164,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/ingest/audit.ts",
             "symbol": "recordEvent"
           }
         ]
-      }
+      },
+      "parent": "apps/ingest"
     },
     {
       "id": "event-bus",
@@ -58,14 +199,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "infra/nats/subjects.ts",
             "symbol": "SHIPMENT_RECEIVED"
           }
         ]
-      }
+      },
+      "parent": "infra/nats"
     },
     {
       "id": "ingest-api",
@@ -86,14 +228,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/ingest/http.ts",
             "symbol": "receiveShipment"
           }
         ]
-      }
+      },
+      "parent": "apps/ingest"
     },
     {
       "id": "mailgun",
@@ -112,14 +255,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "node_modules/mailgun.js",
             "symbol": "messages.create"
           }
         ]
-      }
+      },
+      "parent": "External"
     },
     {
       "id": "notify-worker",
@@ -142,14 +286,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "workers/notify/handler.ts",
             "symbol": "sendNotice"
           }
         ]
-      }
+      },
+      "parent": "workers/notify"
     },
     {
       "id": "schema-guard",
@@ -177,14 +322,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/ingest/validate.ts",
             "symbol": "assertPayload"
           }
         ]
-      }
+      },
+      "parent": "apps/ingest"
     },
     {
       "id": "stock-worker",
@@ -209,14 +355,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "workers/stock/handler.ts",
             "symbol": "applyStock"
           }
         ]
-      }
+      },
+      "parent": "workers/stock"
     },
     {
       "id": "warehouse-db",
@@ -235,14 +382,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "infra/postgres/warehouse.sql",
             "symbol": "stock_levels"
           }
         ]
-      }
+      },
+      "parent": "infra/postgres"
     }
   ],
   "edges": [
@@ -251,7 +399,7 @@
       "to": "schema-guard",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/ingest/http.ts",
@@ -265,7 +413,7 @@
       "to": "event-bus",
       "type": "subscribes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "workers/notify/handler.ts",
@@ -279,7 +427,7 @@
       "to": "mailgun",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "workers/notify/handler.ts",
@@ -293,7 +441,7 @@
       "to": "audit-log",
       "type": "writes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/ingest/validate.ts",
@@ -307,7 +455,7 @@
       "to": "event-bus",
       "type": "publishes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/ingest/validate.ts",
@@ -321,7 +469,7 @@
       "to": "event-bus",
       "type": "subscribes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "workers/stock/handler.ts",
@@ -335,7 +483,7 @@
       "to": "warehouse-db",
       "type": "writes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "workers/stock/handler.ts",

@@ -1,4 +1,164 @@
 {
+  "schema_version": 2,
+  "example": true,
+  "hierarchy": [
+    {
+      "id": ".",
+      "parent": null,
+      "children": [
+        {
+          "kind": "group",
+          "id": "External"
+        },
+        {
+          "kind": "group",
+          "id": "apps"
+        },
+        {
+          "kind": "group",
+          "id": "infra"
+        },
+        {
+          "kind": "group",
+          "id": "services"
+        }
+      ]
+    },
+    {
+      "id": "External",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "node",
+          "id": "stripe"
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "apps/checkout"
+        }
+      ]
+    },
+    {
+      "id": "apps/checkout",
+      "parent": "apps",
+      "children": [
+        {
+          "kind": "group",
+          "id": "apps/checkout/api"
+        },
+        {
+          "kind": "node",
+          "id": "edge-gateway"
+        }
+      ]
+    },
+    {
+      "id": "apps/checkout/api",
+      "parent": "apps/checkout",
+      "children": [
+        {
+          "kind": "node",
+          "id": "checkout-api"
+        }
+      ]
+    },
+    {
+      "id": "infra",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "infra/postgres"
+        }
+      ]
+    },
+    {
+      "id": "infra/postgres",
+      "parent": "infra",
+      "children": [
+        {
+          "kind": "node",
+          "id": "postgres"
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "parent": ".",
+      "children": [
+        {
+          "kind": "group",
+          "id": "services/catalog"
+        },
+        {
+          "kind": "group",
+          "id": "services/orders"
+        },
+        {
+          "kind": "group",
+          "id": "services/payments"
+        },
+        {
+          "kind": "group",
+          "id": "services/pricing"
+        }
+      ]
+    },
+    {
+      "id": "services/catalog",
+      "parent": "services",
+      "children": [
+        {
+          "kind": "node",
+          "id": "catalog"
+        }
+      ]
+    },
+    {
+      "id": "services/orders",
+      "parent": "services",
+      "children": [
+        {
+          "kind": "node",
+          "id": "orders"
+        }
+      ]
+    },
+    {
+      "id": "services/payments",
+      "parent": "services",
+      "children": [
+        {
+          "kind": "node",
+          "id": "payments"
+        }
+      ]
+    },
+    {
+      "id": "services/pricing",
+      "parent": "services",
+      "children": [
+        {
+          "kind": "node",
+          "id": "pricing"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "status": "illustrative",
+    "analyzed_files": 0,
+    "included_files": 8,
+    "unresolved_references": [],
+    "omitted_untracked": [],
+    "excluded": []
+  },
   "generated_at": "2026-08-16T22:00:00Z",
   "generated_from_commit": "0000000000000000000000000000000000000000",
   "scope": [
@@ -29,14 +189,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/catalog/index.ts",
             "symbol": "getProduct"
           }
         ]
-      }
+      },
+      "parent": "services/catalog"
     },
     {
       "id": "checkout-api",
@@ -74,14 +235,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/checkout/api/server.ts",
             "symbol": "createServer"
           }
         ]
-      }
+      },
+      "parent": "apps/checkout/api"
     },
     {
       "id": "edge-gateway",
@@ -102,14 +264,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/checkout/gateway.ts",
             "symbol": "handleRequest"
           }
         ]
-      }
+      },
+      "parent": "apps/checkout"
     },
     {
       "id": "orders",
@@ -133,14 +296,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/orders/store.ts",
             "symbol": "placeOrder"
           }
         ]
-      }
+      },
+      "parent": "services/orders"
     },
     {
       "id": "payments",
@@ -166,14 +330,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/payments/charge.ts",
             "symbol": "chargeCard"
           }
         ]
-      }
+      },
+      "parent": "services/payments"
     },
     {
       "id": "postgres",
@@ -200,14 +365,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "infra/postgres/schema.sql",
             "symbol": "orders"
           }
         ]
-      }
+      },
+      "parent": "infra/postgres"
     },
     {
       "id": "pricing",
@@ -231,14 +397,15 @@
         }
       ],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/pricing/index.ts",
             "symbol": "quote"
           }
         ]
-      }
+      },
+      "parent": "services/pricing"
     },
     {
       "id": "stripe",
@@ -257,14 +424,15 @@
       ],
       "callees": [],
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "node_modules/stripe",
             "symbol": "charges.create"
           }
         ]
-      }
+      },
+      "parent": "External"
     }
   ],
   "edges": [
@@ -273,7 +441,7 @@
       "to": "postgres",
       "type": "reads",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/catalog/index.ts",
@@ -287,7 +455,7 @@
       "to": "catalog",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/checkout/api/catalog.ts",
@@ -301,7 +469,7 @@
       "to": "orders",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/checkout/api/orders.ts",
@@ -315,7 +483,7 @@
       "to": "payments",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/checkout/api/pay.ts",
@@ -329,7 +497,7 @@
       "to": "pricing",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/checkout/api/quote.ts",
@@ -343,7 +511,7 @@
       "to": "checkout-api",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "apps/checkout/gateway.ts",
@@ -357,7 +525,7 @@
       "to": "postgres",
       "type": "writes",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/orders/store.ts",
@@ -371,7 +539,7 @@
       "to": "stripe",
       "type": "calls",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/payments/charge.ts",
@@ -385,7 +553,7 @@
       "to": "postgres",
       "type": "reads",
       "evidence": {
-        "status": "verified",
+        "status": "illustrative",
         "locations": [
           {
             "path": "services/pricing/index.ts",

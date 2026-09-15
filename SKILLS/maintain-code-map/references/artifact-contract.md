@@ -1,163 +1,67 @@
-# Artifact Contract
+# Artifact contract
 
-One model, four files: generate JSON and lock from one analysis; derive Markdown and HTML from JSON.
+## One generation
 
-Versioned under `docs/codemap/`:
+Publish `codemap.json`, `codemap.md`, `codemap.html`, and `codemap.lock` together. Schema version is 2. Older schemas require source regeneration; there is no legacy adapter. JSON is the source for both views. The lock hashes all three artifacts and records the generation identity. `validate` also re-extracts source evidence, so recomputing hashes cannot validate a fabricated relationship.
 
-- `codemap.json`: source of truth
-- `codemap.md`: agent-read view
-- `codemap.html`: human diagram
-- `codemap.lock`: freshness
+A model contains `schema_version`, `generation_id`, `generated_at`, `generated_from_commit`, `scope`, `analysis`, `inventory`, `source_digest`, `coverage`, `nodes`, `edges`, `flows`, `hierarchy`, and `triggers`. `changes` compares the last model with the new one. Stable file paths identify nodes; `external:<language>:<package>` identifies external references. External source is not inspected.
 
-Publish all four; do not leave HTML out.
+Nodes retain `path`, `type`, `boundary`, `entrypoints`, `tests`, `test_evidence`, `callers`, `callees`, `analysis`, `symbols`, and `evidence`. Types are `module`, `interface`, `service`, `database`, `queue`, and `external`. The analyzer emits `module`, recognized `interface`, and `external`; it does not guess databases or services from filenames. Hierarchy groups describe folders and retain all children. JSON has no 20-node limit. Markdown lists at most 20 nodes and 50 edges, then points to queries and HTML.
 
-## `codemap.json`
+Edges use `imports`, `calls`, `reads`, `writes`, `publishes`, `subscribes`, or `registers`, plus `type_only`. The current extractor produces imports, direct calls, manifest/document reads, and handler registrations. It does not infer writes or queue semantics from a library name. Each edge carries up to three evidence locations and `evidence_count`. A source location records `path`, literal `symbol`, `start_line`, `end_line`, `source_digest`, `extractor`, construct `kind`, and `resolved_target` for relationships.
+
+`verified` means a source construct and its target were established within the extractor's capabilities. It does not mean execution was observed. `inventory` means a file was found without a proven definition. Unresolved references are retained separately because a missing target cannot form an honest edge. Fictional gallery models use `example: true` and `illustrative` evidence; they are renderer demonstrations and do not pass repository source validation.
+
+## Analysis capabilities
+
+- JavaScript and TypeScript: syntax imports, re-exports, literal `require` and dynamic `import`, direct calls through known imports and local definitions, and route-shaped registrations with literal paths and named handlers. Type-only imports do not become calls. Shadowed bindings are omitted with a reason. Local named/default exports resolve direct declarations and export aliases. Re-exported call targets, anonymous default functions, object methods, computed dispatch, and runtime bindings can remain unresolved.
+- Python: AST imports, top-level definitions, direct calls through known bindings, route-shaped decorators, and direct calls under the `__main__` guard. Dynamic import loaders, descriptors, monkey patches, nested binding analysis, and arbitrary framework wiring are outside this static model.
+- Go: syntax imports and local packages through `go.mod`. Rust: simple `mod` and `use` paths including `crate`, `self`, and `super`. Grouped Rust imports and full call resolution remain explicit gaps.
+- C#: syntax definitions and using directives. Namespace/type binding and call resolution remain explicit gaps. Project references use parsed XML.
+- Package manifests: local entry references. Workspace package names resolve supported string entries/exports. Conditional exports remain unresolved. TypeScript uses the nearest available `tsconfig.json` or `jsconfig.json`, local `extends`, `baseUrl`, and `paths`; package-based config inheritance and framework-specific aliases are not assumed.
+- `SKILL.md`: explicit Markdown links to another `SKILL.md` are document reads. Plain name mentions prove nothing. Other documentation supplies inventory only when the scope contains no source files.
+- Other source languages, malformed syntax, and files above 2 MB remain in coverage with their status. Missing parser packages stop analysis with installation guidance. No source is executed and no remote dependency is downloaded by analysis.
+
+Coverage includes file statuses, discovered/included/analyzed/configuration counts, exclusions with reasons, omitted untracked files, unresolved references, and recognized/represented flow counts. `complete` means no gaps were reported within these declared capabilities. It is not an exhaustive program or runtime analysis. A partial map can still be published and queried with its limits visible.
+
+## Inventory and freshness
+
+The default `working-tree` policy includes tracked and nonignored untracked paths without changing Git's index. `tracked` records omitted untracked paths. Ignored files are outside discovery. Source bytes, missing-file states, policy/configuration, schema, and analyzer code/dependency signature determine freshness. Staging the same source bytes does not make the map stale. Commit and dirty-state changes are reported separately. Renames are exact-content matches, not filename guesses.
+
+Default exclusions cover dependencies, generated output, caches, editor metadata, `.scratch`, and `docs/codemap`. Config is read separately and hashed. Scope ancestors needed for supported TypeScript/package resolution are included as configuration. Paths must stay inside the repository. Source changes during analysis or before publication reject the candidate.
+
+Persist optional configuration at `docs/codemap/config.json`:
 
 ```json
 {
-  "generated_at": "2026-08-04T15:04:05Z",
-  "generated_from_commit": "<full commit>",
   "scope": ["src", "tests"],
-  "nodes": [],
-  "edges": [],
+  "exclude": ["src/generated"],
+  "inventory": "working-tree",
+  "boundaries": {"src/api": "API", "src/domain": "Domain"},
   "flows": []
 }
 ```
 
-POSIX repo-relative paths. Sort nodes and edges by stable IDs. Flow steps in runtime order. At most 20 nodes, 5 flows (flows can be empty).
+Paths are literal repository-relative prefixes, not globs. Repeated CLI scope/exclude values override the configured lists; built-in exclusions remain active. Boundary labels are reviewed annotations, not source-inferred roles. A flow annotation contains `id`, `trigger`, `trigger_path`, `steps`, and optional `note`. Copy the trigger and steps from a generated candidate. A later source mismatch records a gap and leaves the annotation on disk for review.
 
-### Nodes
+## Flows, impact, and differences
 
-Required: `id`, `path`, `type`, `boundary`, `entrypoints`, `tests`, `callers`, `callees`, `evidence`.
+A flow is a bounded static call path from a recognized trigger. It includes trigger evidence and call hops, up to eight hops and five published flows. Exploration considers at most 200 candidates. `complete: false` marks a depth or cycle limit. A route-shaped registration describes syntax, not proof of an HTTP server. Imports do not become call flows. Test relationships identify source references from tests, never passing tests or coverage percentages.
 
-Optional: `role`, `constraints`. Omit if they add no information.
+`impact --module <id-or-path>` accepts a file or folder. `--changed` uses current Git changes and policy-selected untracked files. Choose `--direction callers|callees|both`, `--depth 0..20`, and `--limit 1..1000`. Each reached module has a path and evidence for every hop. Results include relevant tests, entrypoints, flows, missing queries, truncation, and freshness. The tool queries a saved generation and warns when it is stale.
 
-```json
-{
-  "id": "api",
-  "path": "src/api",
-  "type": "interface",
-  "boundary": "Application",
-  "entrypoints": ["src/api/server.ts:createServer"],
-  "tests": ["tests/api/server.test.ts"],
-  "callers": [{"id": "cli", "type": "calls"}],
-  "callees": [{"id": "orders", "type": "calls"}],
-  "evidence": {
-    "status": "verified",
-    "locations": [
-      {"path": "src/api/server.ts", "symbol": "createServer"}
-    ]
-  }
-}
-```
+`diff --before <json> --after <json>` compares identities and relationship types, ignoring timestamps and source metadata. It lists added/removed nodes and edges, boundary changes, and newly formed strongly connected groups. Cycles mean static graph cycles, not runtime deadlocks. File renames appear as removed/added identities; status separately reports exact-content rename candidates.
 
-Node types: `module`, `service`, `database`, `queue`, `interface`, `external`.
+## Publication and recovery
 
-`callers` and `callees` are derived from edges. Sort by `id`, then `type`. A node must have verified evidence. Every test path must exist. At most 3 evidence locations.
+`build` stages and validates; publication is opt-in through `publish` or `build --publish`. `.review/` holds the semantic comparison and four no-index diffs before replacements begin. `.staging/` accepts only the four known artifact names. Keep `.staging/`, `.review/`, `.publication/`, and `.publisher.lock` out of version control; retain `config.json` when it carries project intent.
 
-### Edges
+One OS file lock serializes writers. `.publication/journal.json` records previous-file presence, rollback copies, and publication phase before the first replacement. An ordinary failure restores previous bytes. An interrupted process leaves a journal and readers reject the incomplete generation. `recover` acquires the same lock, restores the previous generation, or completes cleanup after a committed publication. It refuses an active writer and unexpected scratch contents. Preserve a journal whose recovery reports an error.
 
-```json
-{
-  "from": "api",
-  "to": "orders",
-  "type": "calls",
-  "evidence": {
-    "status": "verified",
-    "locations": [
-      {"path": "src/api/routes/orders.ts", "symbol": "createOrder"}
-    ]
-  }
-}
-```
+This protocol provides recoverable multi-file publication and detects mixed generations. It does not claim a filesystem-wide atomic snapshot or power-loss durability. A browser already displaying a file has its loaded snapshot; refresh after recovery or publication. Do not hand-edit one published file. Debug `markdown`, `render`, and `lock` commands target staged models; `lock --json <model> --output <directory>/codemap.lock` regenerates all four views before validation.
 
-Edge types: `imports`, `calls`, `reads`, `writes`, `publishes`, `subscribes`.
+## Verification and reporting
 
-Unknown edges use `{"status": "unknown", "locations": []}`. Do not attach invented paths or symbols. At most 3 evidence locations.
+Run structural validation after generation. It checks hashes, shared model identity, derived Markdown, embedded HTML data, local-only resources, current inventory, and re-extracted evidence. Browser checks are required for renderer/interaction changes and when requested; ordinary map-data updates need no repeated browser run. Use one desktop viewport unless responsive changes require more.
 
-### Flows
-
-Optional. Zero to five. Each flow has a trigger, ordered node IDs, and an outcome. Consecutive steps need a directed edge. Do not invent synthetic "tracked reference" paths.
-
-## `codemap.md`
-
-Generate with `codemap_tool.py markdown`. Always derive it from JSON. Keep it under about 200 lines.
-
-Required sections:
-
-- header: repo name, `generated_at`, short commit, scope, counts
-- `## Modules`: one bullet per node: id, path, type, boundary, callers, callees, tests, entry
-- `## Edges`: `from -> to · type`
-- `## Unknown`: unknown edges, or `- none`
-- `## Flows`: real flows, or `- none`
-
-No evidence blobs. No generic role text. Markdown must name the same node ids, edge pairs, and flow steps as the JSON.
-
-## `codemap.html`
-
-Generate with `codemap_tool.py render` from the same JSON. Publish it with json, md, and lock. Do not hand-edit it.
-
-Renderer embeds the JSON in the template. Self-contained: no network, package, font, image, script, or stylesheet request. System fonts only.
-
-Rendered diagram must satisfy [diagram-grammar.md](diagram-grammar.md). Selection, callers, callees, and search stay live; flows too if they exist.
-
-Validate HTML with the other artifacts. `--html` is a leftover flag. HTML is required.
-
-## `codemap.lock`
-
-Generate with `codemap_tool.py lock`.
-
-```json
-{
-  "source_commit": "<full commit of the analyzed tree>",
-  "working_tree_dirty": true,
-  "generated_at": "2026-08-04T15:04:05Z",
-  "scanned_scope": ["src", "tests"],
-  "excluded_directories": ["docs/codemap", "node_modules"],
-  "fingerprint_algorithm": "sha256-path-content-v2",
-  "modules": [
-    {
-      "id": "src/api",
-      "path": "src/api",
-      "file_count": 4,
-      "fingerprint": "<sha256>"
-    }
-  ]
-}
-```
-
-`source_commit` is `HEAD` at generation time. After the map is committed, it remains an ancestor of the new `HEAD`.
-
-Fingerprint hashes sorted tracked paths. Text files contribute current bytes. Binary files contribute path plus size, not file bytes. Large assets do not have to be read in full. Missing tracked files use a deterministic marker.
-
-`working_tree_dirty` ignores every path under `docs/codemap/`.
-
-JSON `generated_from_commit` must equal lock `source_commit`.
-
-## Validation
-
-Default (`json` + `md` + `lock`):
-
-- `codemap.json` parses; nodes 1–20; flows 0–5.
-- Every node path, test path, and verified evidence path exists; evidence contains its literal symbol; ≤3 locations.
-- Every edge endpoint and flow step references a node; consecutive flow steps have a directed edge.
-- Edge types use the allowed vocabulary; unproved edges use `status: unknown` with no locations.
-- `callers`/`callees` match the edges; Markdown names the same node ids, edge pairs, and flow steps.
-- Lock `source_commit` is a 40-character commit that exists and is `HEAD` or an ancestor of `HEAD`; equals JSON `generated_from_commit`.
-- Lock dirty state, scope, exclusions, and fingerprints match generation; dirty ignores `docs/codemap/`.
-
-HTML embeds the same nodes, edges, and flows as the JSON and stays self-contained. Then open it in a browser — static validation does not prove interaction.
-
-`verify_codemap_browser.cjs` is a smoke check: nodes visible, click selects, no non-`file:` request, no page errors. Uses Chrome DevTools Protocol through a native browser pipe. Must not require Playwright.
-
-## Final Report
-
-1. Files created or modified.
-2. Stale modules before regeneration.
-3. Remaining unknown relationships.
-4. Static validation, and browser smoke only if HTML was rendered.
-5. The complete tracked and untracked artifact diff.
-
-Compare staged replacements with `git diff --no-index`. If a current artifact does not exist, use `NUL` on Windows or `/dev/null` on POSIX.
-
-After publication, use `git diff -- docs/codemap` for tracked artifacts.
+Report source gaps even when validation succeeds. Include pre-generation drift, written paths, static checks, browser checks where run, and exact blockers. Never equate a valid lock with runtime correctness or an inspected screenshot with all interaction coverage.

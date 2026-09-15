@@ -1,0 +1,66 @@
+[
+  {
+    "query": "Refresh docs/codemap after changing module boundaries.",
+    "should_trigger": true
+  },
+  {
+    "query": "Build a source-backed repository map.",
+    "should_trigger": true
+  },
+  {
+    "query": "Check whether codemap.lock is stale.",
+    "should_trigger": true
+  },
+  {
+    "query": "Explain the transitive impact of src/store.ts from the saved map.",
+    "should_trigger": true
+  },
+  {
+    "query": "Compare the old and new architecture models.",
+    "should_trigger": true
+  },
+  {
+    "query": "Fix the interactions in the code map HTML.",
+    "should_trigger": true
+  },
+  {
+    "query": "Map our repository and report unresolved imports.",
+    "should_trigger": true
+  },
+  {
+    "query": "Show callers and test references for this module.",
+    "should_trigger": true
+  },
+  {
+    "query": "Map these latitude and longitude points.",
+    "should_trigger": false
+  },
+  {
+    "query": "Draw a conceptual diagram of our proposed architecture.",
+    "should_trigger": false
+  },
+  {
+    "query": "Implement a new API endpoint.",
+    "should_trigger": false
+  },
+  {
+    "query": "Review a single function for an off-by-one error.",
+    "should_trigger": false
+  },
+  {
+    "query": "Make a JavaScript Map of user IDs.",
+    "should_trigger": false
+  },
+  {
+    "query": "Update an XML sitemap for search engines.",
+    "should_trigger": false
+  },
+  {
+    "query": "Create a shader node editor prototype.",
+    "should_trigger": false
+  },
+  {
+    "query": "Explain a compiler source map file.",
+    "should_trigger": false
+  }
+]

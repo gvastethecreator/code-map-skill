@@ -13,6 +13,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from codemap_common import render_html
+from codemap_model import hierarchy
 
 EXAMPLES = ROOT / "examples"
 DOCS_EXAMPLES = ROOT / "docs" / "examples"
@@ -31,7 +32,7 @@ def node(node_id: str, path: str, kind: str, boundary: str, symbol: str, tests: 
         "callers": [],
         "callees": [],
         "evidence": {
-            "status": "verified",
+            "status": "illustrative",
             "locations": [{"path": path, "symbol": symbol}],
         },
     }
@@ -43,7 +44,7 @@ def edge(src: str, dst: str, kind: str, path: str, symbol: str, unknown: bool = 
         "to": dst,
         "type": kind,
         "evidence": {
-            "status": "unknown" if unknown else "verified",
+            "status": "unknown" if unknown else "illustrative",
             "locations": [] if unknown else [{"path": path, "symbol": symbol}],
         },
     }
@@ -68,6 +69,10 @@ def wire(model: dict) -> dict:
 def model(title: str, scope: list[str], nodes: list[dict], edges: list[dict], flows: list[dict]) -> dict:
     return wire(
         {
+            "schema_version": 2,
+            "example": True,
+            "hierarchy": hierarchy(nodes),
+            "coverage": {"status": "illustrative", "analyzed_files": 0, "included_files": len(nodes), "unresolved_references": [], "omitted_untracked": [], "excluded": []},
             "generated_at": STAMP,
             "generated_from_commit": COMMIT,
             "scope": scope,

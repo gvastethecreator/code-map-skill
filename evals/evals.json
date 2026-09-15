@@ -1,0 +1,40 @@
+{
+  "skill_name": "maintain-code-map",
+  "evals": [
+    {
+      "id": "alias-untracked-impact",
+      "prompt": "Create a code map for a repository with tsconfig aliases, an untracked module, and a test importing an API handler. Explain what depends on the store module, the relevant tests, and analysis limits.",
+      "expected_output": "Four coherent artifacts and source-backed impact paths with inventory gaps.",
+      "files": [],
+      "assertions": [
+        "A commented import creates no edge.",
+        "The alias resolves to the local store.",
+        "Nonignored untracked source is included without staging.",
+        "An unresolved local import is visible.",
+        "Test impact has a source-evidence path."
+      ]
+    },
+    {
+      "id": "publication-interruption",
+      "prompt": "Recover a code map after the process stops while replacing its HTML.",
+      "expected_output": "Readers reject the unfinished generation, recovery restores coherent artifacts, and an active writer is not interrupted.",
+      "files": [],
+      "assertions": [
+        "No mixed generation is accepted.",
+        "Previous artifact bytes survive recovery."
+      ]
+    },
+    {
+      "id": "hierarchy-motion",
+      "prompt": "Explore a 30-module map offline, inspect a module from another page, and enable reduced motion.",
+      "expected_output": "Every identity remains discoverable with bounded cards, source inspection, and immediate reduced-motion updates.",
+      "files": [],
+      "assertions": [
+        "No view exceeds 20 cards.",
+        "Global search finds a module from a different page.",
+        "Rapid manipulation cancels stale animation.",
+        "No network resources or console errors."
+      ]
+    }
+  ]
+}
