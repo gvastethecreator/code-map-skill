@@ -6,7 +6,10 @@ from __future__ import annotations
 import html
 import importlib.util
 import json
+import os
 from pathlib import Path, PurePosixPath
+import re
+import stat
 import sys
 from typing import Any
 
@@ -66,6 +69,15 @@ class CodemapError(RuntimeError):
     pass
 
 
+def is_link_or_junction(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return (stat.S_ISLNK(info.st_mode)
+            or os.name == "nt" and info.st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT)
+
+
 def is_skill_doc(relative: str) -> bool:
     return relative == "SKILL.md" or relative.endswith("/SKILL.md")
 
@@ -93,7 +105,8 @@ def render_html(data: dict[str, Any], repo_name: str, template: Path | None = No
     content = template_path.read_text(encoding="utf-8")
     if "__CODEMAP_DATA__" not in content or "__REPO_NAME__" not in content:
         raise CodemapError("template placeholders are missing")
-    return content.replace("__CODEMAP_DATA__", compact).replace("__REPO_NAME__", html.escape(repo_name))
+    values = {"__CODEMAP_DATA__": compact, "__REPO_NAME__": html.escape(repo_name)}
+    return re.sub("|".join(values), lambda match: values[match.group()], content)
 
 
 def load_sibling(filename: str, origin: Path | None = None) -> Any:

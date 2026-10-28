@@ -56,7 +56,8 @@ def is_under(path: str, root: str) -> bool:
 
 
 def is_excluded(path: str, exclusions: list[str] | tuple[str, ...]) -> bool:
-    return any(is_under(path, item) or ("/" not in item and item in PurePosixPath(path).parts) for item in exclusions)
+    parts = path.split("/")
+    return any(is_under(path, item) or ("/" not in item and item in parts) for item in exclusions)
 
 
 def read_config(repo: Path) -> dict[str, Any]:
@@ -128,7 +129,8 @@ def scan(repo: Path, settings: dict[str, Any]) -> Inventory:
     tracked = set(filter(None, run_git(repo, "ls-files", "--cached", "-z").split("\0")))
     untracked = set(filter(None, run_git(repo, "ls-files", "--others", "--exclude-standard", "-z").split("\0")))
     all_paths = sorted(path for path in tracked | untracked if not is_under(path, "docs/codemap"))
-    in_scope = [p for p in all_paths if any(is_under(p, s) for s in settings["scope"]) and not is_excluded(p, settings["exclude"])]
+    discovered = {p for p in all_paths if any(is_under(p, s) for s in settings["scope"])}
+    in_scope = [p for p in all_paths if p in discovered and not is_excluded(p, settings["exclude"])]
     # Resolver configuration participates even when the selected module is below it.
     source_paths = list(in_scope)
     for path in all_paths:
@@ -137,6 +139,7 @@ def scan(repo: Path, settings: dict[str, Any]) -> Inventory:
         if ((name.startswith(("tsconfig", "jsconfig")) and name.endswith(".json")) or name in {"package.json", "go.mod"}) and not is_excluded(path, settings["exclude"]):
             if any(is_under(source, parent) for source in source_paths) and path not in in_scope:
                 in_scope.append(path)
+                discovered.add(path)
     document_only = not any(source_candidate(p) for p in in_scope)
     chosen = set(p for p in in_scope if source_candidate(p) or (document_only and PurePosixPath(p).suffix.lower() in TEXT_EXTENSIONS))
     omitted = sorted(chosen & untracked) if settings["inventory"] == "tracked" else []
@@ -144,8 +147,10 @@ def scan(repo: Path, settings: dict[str, Any]) -> Inventory:
     excluded: list[dict[str, str]] = []
     files: list[dict[str, Any]] = []
     for relative in all_paths:
+        if relative not in discovered:
+            continue
         if relative not in chosen:
-            reason = "untracked-policy" if relative in omitted else "excluded" if is_excluded(relative, settings["exclude"]) else "outside-scope" if relative not in in_scope else "not-source"
+            reason = "untracked-policy" if relative in omitted else "excluded" if is_excluded(relative, settings["exclude"]) else "not-source"
             excluded.append({"path": relative, "reason": reason})
             continue
         path = repo / relative
@@ -161,7 +166,7 @@ def scan(repo: Path, settings: dict[str, Any]) -> Inventory:
             except OSError:
                 item.update(state="unreadable", digest=None, size=0)
         files.append(item)
-    return Inventory(settings, files, excluded, omitted, len(all_paths), document_only)
+    return Inventory(settings, files, excluded, omitted, len(discovered), document_only)
 
 
 def content_snapshot(files: list[dict[str, Any]]) -> list[dict[str, Any]]:

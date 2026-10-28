@@ -10,7 +10,7 @@ Keep one source model and four matching artifacts under `docs/codemap/`: JSON fo
 
 ## Setup
 
-Use Python 3.11+ and Git. Install this folder's `requirements.txt` with the same interpreter that runs the tool. Python uses its built-in AST; the other supported languages use pinned Tree-sitter grammars. Missing parsers are an error, never a reason to use text matching as source evidence. Node and Chrome, Edge, or Chromium are needed only for browser verification.
+Use the existing Python 3.11+ and Git toolchain. For initial setup or missing dependencies, install this folder's `requirements.txt` with the same interpreter that runs the tool; do not reinstall dependencies for routine map refreshes. Python uses its built-in AST; the other supported languages use pinned Tree-sitter grammars. Missing parsers are an error, never a reason to use text matching as source evidence. Node and Chrome, Edge, or Chromium are needed only for browser verification.
 
 ```powershell
 python -m pip install -r <skill-root>/requirements.txt

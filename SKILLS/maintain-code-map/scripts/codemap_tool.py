@@ -16,8 +16,8 @@ if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
 from codemap_common import CodemapError, render_html
-from codemap_inventory import SCHEMA_VERSION, analyzer_signature, changed_files, content_snapshot, digest, policy, read_config, repo_root, run_git, scan, working_tree_dirty
-from codemap_model import impact, semantic_diff
+from codemap_inventory import CONFIG_PATH, SCHEMA_VERSION, analyzer_signature, changed_files, content_snapshot, digest, policy, read_config, repo_root, run_git, scan, working_tree_dirty
+from codemap_model import change_summary, impact, semantic_diff
 from codemap_artifacts import read_generation, read_json, render_markdown, validate_directory, write_views
 from codemap_publish import ARTIFACTS, WriterLock, assert_readable, publish_locked, recover, write_atomic, write_json
 from generate_repository_map import generate
@@ -137,13 +137,14 @@ def build_and_publish(repo: str | Path, *, generated_at: str | None = None,
             candidate = read_json(target_path / 'codemap.json')
             if candidate.get('schema_version') == SCHEMA_VERSION:
                 before = candidate
-        model['changes'] = semantic_diff(before, model)
+        changes = semantic_diff(before, model)
+        model['changes'] = change_summary(changes)
         staging_path.mkdir(parents=True, exist_ok=True)
         write_views(repo, staging_path, model)
         def validate(directory: Path, **options):
             return validate_directory(repo, directory, expected_model=expected, **options)
         result = validate(staging_path)
-        review = capture_review(repo, staging_path, target_path, model['changes'])
+        review = capture_review(repo, staging_path, target_path, changes)
         result.update(summary=summary, stale_before=freshness, review=review)
         if not publish:
             return {**result, 'staging': staging_path.relative_to(repo).as_posix(), 'published': []}
@@ -259,7 +260,10 @@ def main() -> int:
                 raise CodemapError('diff requires current-schema models; regenerate older maps')
             result = semantic_diff(before, after)
             if args.output:
-                write_json(resolve_output(repo, args.output), result)
+                output = resolve_output(repo, args.output)
+                if output.name.casefold() in ARTIFACTS or output == (repo / CONFIG_PATH).resolve():
+                    raise CodemapError('diff output must not replace a generation artifact or its configuration')
+                write_json(output, result)
         else:
             model = read_json(resolve_inside(repo, args.json))
             if model.get('schema_version') != SCHEMA_VERSION:

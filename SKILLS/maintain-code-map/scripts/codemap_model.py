@@ -287,3 +287,21 @@ def semantic_diff(before: dict[str, Any] | None, after: dict[str, Any]) -> dict[
         {edge[field] for collection in ("added_edges", "removed_edges") for edge in result[collection] for field in ("from", "to")} |
         {item["id"] for item in boundaries} | {node for group in added_cycles for node in group["nodes"]})
     return result
+
+
+def change_summary(changes: dict[str, Any]) -> dict[str, Any]:
+    """Keep navigation identities in the model; full evidence stays in the review."""
+    def node(item: dict[str, Any]) -> dict[str, Any]:
+        return {key: item[key] for key in ("id", "path", "type", "boundary")}
+
+    def edge(item: dict[str, Any]) -> dict[str, Any]:
+        return {key: item[key] for key in ("from", "to", "type", "type_only") if key in item}
+
+    return {**changes,
+            "added_nodes": [node(item) for item in changes["added_nodes"]],
+            "removed_nodes": [{**node(item), "evidence": item["evidence"]} for item in changes["removed_nodes"]],
+            "added_edges": [edge(item) for item in changes["added_edges"]],
+            "removed_edges": [{**edge(item), **{key: item[key] for key in ("evidence", "evidence_count") if key in item}}
+                              for item in changes["removed_edges"]],
+            "new_cycles": [{"nodes": group["nodes"], "edges": [edge(item) for item in group["edges"]]}
+                           for group in changes["new_cycles"]]}

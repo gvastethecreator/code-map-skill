@@ -88,7 +88,6 @@ class CdpPipe {
       "--headless=new",
       "--remote-debugging-pipe",
       `--user-data-dir=${this.profileDir}`,
-      "--allow-file-access-from-files",
       "--disable-background-networking",
       "--disable-component-update",
       "--disable-default-apps",
@@ -100,7 +99,6 @@ class CdpPipe {
       "--no-first-run",
       "about:blank",
     ];
-    if (process.getuid?.() === 0) args.splice(-1, 0, "--no-sandbox");
     this.process = spawn(this.browserExecutable, args, {
       stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
       windowsHide: true,
@@ -205,7 +203,7 @@ class CdpPipe {
   async close() {
     if (!this.process) return;
     const waitForExit = (timeoutMs) => new Promise((resolve) => {
-      if (this.process.exitCode !== null || this.process.signalCode !== null) return resolve(true);
+      if (!this.process.pid || this.process.exitCode !== null || this.process.signalCode !== null) return resolve(true);
       const timer = setTimeout(() => {
         this.process.removeListener("exit", onExit);
         resolve(false);
@@ -216,14 +214,21 @@ class CdpPipe {
       };
       this.process.once("exit", onExit);
     });
-    try {
-      await this.send("Browser.close", {}, null, 2_000);
-    } catch {}
+    if (this.process.pid && this.process.exitCode === null && this.process.signalCode === null) {
+      try {
+        await this.send("Browser.close", {}, null, 2_000);
+      } catch {}
+    }
     if (!(await waitForExit(2_000))) {
       this.process.kill();
       await waitForExit(2_000);
     }
-    fs.rmSync(this.profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    const profile = path.resolve(this.profileDir);
+    if (path.dirname(profile) !== path.resolve(os.tmpdir()) || !path.basename(profile).startsWith("codemap-browser-")
+        || (fs.existsSync(profile) && fs.lstatSync(profile).isSymbolicLink())) {
+      throw new Error("refusing to remove an unexpected browser profile path");
+    }
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 }
 
@@ -349,7 +354,7 @@ function parseArgs(argv) {
 }
 
 
-async function verifyFile(browser, file, screenshotDir) {
+async function verifyFile(browser, file, screenshotDir, fileIndex) {
   const page = await browser.newPage({ width: 1280, height: 800 });
   const selector = ".node[data-node-id]";
   const settle = () => page.evaluateFunction(() => new Promise(resolve => setTimeout(resolve, 420)));
@@ -358,7 +363,7 @@ async function verifyFile(browser, file, screenshotDir) {
   const capture = async suffix => {
     if (!screenshotDir) return;
     fs.mkdirSync(screenshotDir, { recursive: true });
-    const output = path.join(screenshotDir, `${path.basename(path.dirname(file))}-${suffix}.png`);
+    const output = path.join(screenshotDir, `${fileIndex + 1}-${path.basename(path.dirname(file))}-${suffix}.png`);
     const screenshot = await page.send("Page.captureScreenshot", { format: "png", fromSurface: true });
     fs.writeFileSync(output, Buffer.from(screenshot.data, "base64"));
     screenshots.push(output);
@@ -376,7 +381,7 @@ async function verifyFile(browser, file, screenshotDir) {
     await capture("overview");
     await page.click(selector);
     await settle();
-    checks.clickSelects = await page.evaluateFunction(() => document.querySelectorAll('.node[aria-pressed="true"]').length === 1 && document.getElementById("details").textContent.includes("Source evidence") || document.getElementById("details").textContent.includes("Open group"));
+    checks.clickSelects = await page.evaluateFunction(() => document.querySelectorAll('.node[aria-pressed="true"]').length === 1 && (document.getElementById("details").textContent.includes("Source evidence") || document.getElementById("details").textContent.includes("Open group")));
     checks.hoverPreservesGeometry = await page.evaluateFunction(() => {
       const node = document.querySelector(".node[data-node-id]"), parent = node.parentElement;
       const before = [...document.querySelectorAll(".node[data-node-id]")].map(n => n.getAttribute("transform"));
@@ -455,6 +460,12 @@ async function verifyFile(browser, file, screenshotDir) {
     checks.coverage = await page.evaluateFunction(() => document.getElementById("details").textContent.includes("Analysis coverage"));
     await page.click("#changes-view");
     checks.changes = await page.evaluateFunction(() => document.getElementById("details").textContent.includes("Architecture changes"));
+    checks.changeEvidence = await page.evaluateFunction(() => {
+      const model = JSON.parse(document.getElementById("codemap-data").textContent);
+      const additions = model.changes?.added_nodes.slice(0, 30) || [];
+      const location = additions.map(item => model.nodes.find(node => node.id === item.id)?.evidence?.locations?.[0]).find(Boolean);
+      return !location || document.getElementById("details").textContent.includes(location.symbol);
+    });
     await page.click("#all-modules");
     checks.allClearsChangeFilter = await page.evaluateFunction(() => document.getElementById("changes-view").getAttribute("aria-pressed") === "false");
     await settle();
@@ -496,6 +507,19 @@ async function verifyFile(browser, file, screenshotDir) {
     await page.evaluateFunction(value => { const search = document.getElementById("search"); search.value = value; search.dispatchEvent(new Event("input", { bubbles: true })); }, wanted);
     await settle();
     checks.globalSearch = await page.evaluateFunction(value => [...document.querySelectorAll(".node[data-node-id]")].some(n => n.dataset.nodeId === value), wanted);
+    const symbol = await page.evaluateFunction(() => {
+      const model = JSON.parse(document.getElementById("codemap-data").textContent);
+      return model.nodes.flatMap(node => (node.symbols || [])
+        .filter(name => !`${node.id} ${node.label || ""}`.toLowerCase().includes(name.toLowerCase()))
+        .map(query => ({ id: node.id, query })))[0];
+    });
+    if (symbol) {
+      await page.evaluateFunction(value => { const search = document.getElementById("search"); search.value = value; search.dispatchEvent(new Event("input", { bubbles: true })); }, symbol.query);
+      await settle();
+      checks.symbolSearch = await page.evaluateFunction(id => [...document.querySelectorAll(".node[data-node-id]")]
+        .some(node => node.dataset.nodeId === id && node.classList.contains("match") && !node.classList.contains("dim")), symbol.id);
+      await capture("symbol-search");
+    }
     await page.click("#all-modules");
     await settle();
     await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 1260, y: 450, button: "left", clickCount: 1 });
@@ -563,10 +587,10 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const browserExecutable = resolveBrowserExecutable(args.browserExecutable);
   const browser = new CdpPipe(browserExecutable);
-  await browser.start();
   try {
+    await browser.start();
     const results = [];
-    for (const file of args.files) results.push(await verifyFile(browser, file, args.screenshotDir));
+    for (const [index, file] of args.files.entries()) results.push(await verifyFile(browser, file, args.screenshotDir, index));
     const output = { browser: browserExecutable, transport: "cdp-pipe", ok: results.every(result => result.ok), results };
     process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     process.exitCode = output.ok ? 0 : 1;

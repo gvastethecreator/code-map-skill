@@ -87,7 +87,7 @@ After copying the complete folder, verify discovery through the host: `/skills` 
 
 ## Commands
 
-Set `<skill-root>` to the installed skill directory. Artifacts land in the target repository under `docs/codemap/`.
+Set `<skill-root>` to the installed skill directory. Artifacts land in the target repository under `docs/codemap/`. Reuse the existing runtime and dependencies; run the install command only for initial setup or missing packages.
 
 ```powershell
 python -m pip install -r <skill-root>/requirements.txt

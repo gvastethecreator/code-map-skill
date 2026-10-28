@@ -16,7 +16,7 @@ _SCRIPTS = str(Path(__file__).resolve().parent)
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
-from codemap_common import CodemapError, load_sibling
+from codemap_common import CodemapError, is_link_or_junction, load_sibling
 
 
 PRUNE_DIRS = {
@@ -105,15 +105,27 @@ def excluded_repo(root: Path, repo: Path, explicit: set[Path]) -> str | None:
 
 
 def discover(root: Path, explicit: set[Path]) -> tuple[list[Path], list[dict[str, str]]]:
+    if is_link_or_junction(root):
+        raise CodemapError("inventory root must not be a symlink or junction")
     found: set[Path] = set()
     excluded: list[dict[str, str]] = []
-    for current, directories, files in os.walk(root, topdown=True):
-        directories[:] = sorted(
-            directory
-            for directory in directories
-            if directory.lower() not in PRUNE_DIRS and not directory.startswith("$RECYCLE")
-        )
-        if ".git" not in directories and ".git" not in files:
+
+    def walk_error(error: OSError) -> None:
+        raise error
+
+    for current, directories, files in os.walk(root, topdown=True, onerror=walk_error):
+        has_git = ".git" in directories or ".git" in files
+        keep = []
+        for directory in directories:
+            if directory.lower() in PRUNE_DIRS or directory.startswith("$RECYCLE"):
+                continue
+            path = Path(current) / directory
+            if is_link_or_junction(path):
+                excluded.append({"repo": str(path), "reason": "symlink-or-junction"})
+                continue
+            keep.append(directory)
+        directories[:] = sorted(keep)
+        if not has_git:
             continue
         candidate = git_root(Path(current))
         directories[:] = []
@@ -255,7 +267,10 @@ def main() -> int:
     parser.add_argument("--limit", type=int)
     args = parser.parse_args()
 
-    root = Path(args.root).resolve()
+    root = Path(args.root)
+    if is_link_or_junction(root):
+        parser.error("inventory root must not be a symlink or junction")
+    root = root.resolve()
     explicit = {Path(value).resolve() for value in args.exclude}
     repositories, excluded = discover(root, explicit)
     if args.limit is not None:

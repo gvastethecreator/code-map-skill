@@ -1,4 +1,4 @@
-"""Single-writer publication with a durable rollback journal."""
+"""Single-writer publication with a persistent rollback journal."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable
 
-from codemap_common import CodemapError
+from codemap_common import CodemapError, is_link_or_junction
 
 ARTIFACTS = ("codemap.json", "codemap.md", "codemap.html", "codemap.lock")
 
@@ -18,7 +18,7 @@ def write_atomic(path: Path, value: bytes) -> None:
     temporary = path.with_name(path.name + ".tmp")
     if path.is_symlink() or temporary.is_symlink():
         raise CodemapError("refusing to write through an artifact symlink")
-    with temporary.open("wb") as stream:
+    with temporary.open("xb") as stream:
         stream.write(value)
         stream.flush()
         os.fsync(stream.fileno())
@@ -69,7 +69,10 @@ class WriterLock(AbstractContextManager):
 
 def transaction_dir(target: Path) -> Path:
     target = target.resolve()
-    folder = (target / ".publication").resolve()
+    folder = target / ".publication"
+    if is_link_or_junction(folder):
+        raise CodemapError("publication journal must not use a symlink or junction")
+    folder = folder.resolve()
     if folder.parent != target:
         raise CodemapError("publication journal escapes its target")
     return folder
@@ -102,7 +105,12 @@ def recover_locked(target: Path) -> dict[str, Any]:
         cleanup_transaction(target)
         return {"ok": True, "recovered": False}
     journal = json.loads(journal_path.read_text(encoding="utf-8"))
-    if journal.get("protocol") != 1 or set(journal.get("existed", {})) != set(ARTIFACTS):
+    if (not isinstance(journal, dict)
+            or type(journal.get("protocol")) is not int or journal["protocol"] != 1
+            or journal.get("phase") not in ("prepared", "committed")
+            or not isinstance(journal.get("existed"), dict)
+            or set(journal["existed"]) != set(ARTIFACTS)
+            or any(type(value) is not bool for value in journal["existed"].values())):
         raise CodemapError("invalid publication journal; preserve it for inspection")
     if journal.get("phase") == "committed":
         cleanup_transaction(target)

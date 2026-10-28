@@ -4,7 +4,7 @@ Visual contract for `assets/codemap-template.html`. HTML is a published artifact
 
 ## Surface
 
-- Default paper is `#050505`. Pattern is a 16px grid of 1px lines at ~1% white.
+- Default paper is `#111`. Pattern is a 16px grid of 1px lines at ~1% white.
 - Header lives on the canvas, top-left: repo name plus tiny commit and scope. No page strip.
 - Floating card-color legend lives on the canvas. Filters stay collapsed until opened.
 - Title, legend, and filter chrome use 12px radius and a 2px border at 2% opacity.
@@ -17,9 +17,9 @@ Visual contract for `assets/codemap-template.html`. HTML is a published artifact
 - A three-stop wash uses the card hue mixed darker. Diagonal, top to bottom — not button lighting.
 - A hard 1px inner lip stays on the top and bottom edges. Matte, not glossy. No side vignette and no white specular.
 - Copy is larger, left-aligned, clipped to the card, and fitted with the same SVG font.
-- Group hues are blues, violets, magentas, reds, oranges, golds first. Greens last. Keep saturation a step less than neon.
+- Use the template's group palette for data accents; avoid blue and never use emerald green. Keep saturation a step less than neon.
 - Connectors keep a gutter away from card edges.
-- Edge colors stay typed and saturated. Do not use emerald as a primary.
+- Edge colors stay typed and saturated. Avoid blue and never use emerald green.
 
 ## Path highlight
 

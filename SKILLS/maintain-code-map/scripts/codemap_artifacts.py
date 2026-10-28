@@ -167,7 +167,7 @@ def validate_directory(repo: Path, directory: Path, *, allow_transaction: bool =
     for field in ("nodes", "edges", "flows", "hierarchy", "triggers"):
         if model[field] != expected_model[field]:
             raise CodemapError(f"{field} do not match syntax-backed source evidence; rebuild the map")
-    for field in ("file_statuses", "unresolved_references", "omitted_untracked", "status", "included_files", "analyzed_files", "configuration_files", "document_only", "recognized_triggers", "represented_flows"):
+    for field in ("discovered_files", "excluded", "file_statuses", "unresolved_references", "omitted_untracked", "status", "included_files", "analyzed_files", "configuration_files", "document_only", "recognized_triggers", "represented_flows"):
         if model["coverage"].get(field) != expected_model["coverage"].get(field):
             raise CodemapError(f"coverage {field} does not match the current analysis")
     if any(node["type"] not in NODE_TYPES for node in model["nodes"]) or any(edge["type"] not in EDGE_TYPES for edge in model["edges"]):

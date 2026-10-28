@@ -5,6 +5,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,11 +31,19 @@ def init_repo(root, files):
     run(['git','init'], root); run(['git','add','-A'], root); run(['git','commit','-m','seed'], root)
     return root
 def generate_model(repo): return generator.generate(repo, '2026-09-06T00:00:00Z')
+def call_symbols(model): return {(e['to'], l['target_symbol']) for e in model['edges'] if e['type']=='calls' for l in e['evidence']['locations']}
 def links(model, kind='imports'): return {(e['from'], e['to']) for e in model['edges'] if e['type']==kind}
 class CodemapToolTests(unittest.TestCase):
     def test_stage_review_publish_and_required_artifact_integrity(self):
         with tempfile.TemporaryDirectory() as raw:
-            repo=init_repo(Path(raw), {'src/app.py':'def main():\n    return 1\n'})
+            repo=init_repo(Path(raw), {'src/app.py':'def main():\n    return 1\n', 'src/notes.txt':'not source',
+                                      'stash/external.js':'export const outside = 1',
+                                      'docs/codemap/config.json':'{"scope":["src"]}'})
+            original=(repo/'src/app.py').read_bytes()
+            temporary=repo/'docs/codemap/probe.json.tmp'; temporary.hardlink_to(repo/'src/app.py')
+            with self.assertRaises(FileExistsError): publication.write_atomic(repo/'docs/codemap/probe.json',b'changed')
+            self.assertEqual((repo/'src/app.py').read_bytes(),original)
+            self.assertTrue(temporary.exists())
             result=tool.build_and_publish(repo)
             target=repo/'docs/codemap'; staging=target/'.staging'
             self.assertEqual(result['published'], [])
@@ -42,11 +51,24 @@ class CodemapToolTests(unittest.TestCase):
             self.assertEqual(len(result['review']),5)
             self.assertTrue(validate_directory(repo,staging)['html'])
             self.assertIn('## Modules',(staging/'codemap.md').read_text())
+            model=json.loads((staging/'codemap.json').read_text())
+            full_changes=json.loads((target/'.review/architecture.json').read_text())
+            self.assertEqual(model['coverage']['discovered_files'],2)
+            self.assertEqual(model['coverage']['excluded'],[{'path':'src/notes.txt','reason':'not-source'}])
+            self.assertEqual(model['nodes'],full_changes['added_nodes'])
+            self.assertEqual([item['id'] for item in model['changes']['added_nodes']],
+                             [item['id'] for item in full_changes['added_nodes']])
+            self.assertNotIn('evidence',model['changes']['added_nodes'][0])
+            self.assertIn('evidence',full_changes['added_nodes'][0])
             tool.publish_staging(repo,staging,target)
             self.assertFalse(tool.status_report(repo)['stale'])
             bypass=subprocess.run([sys.executable,'-B',str(SCRIPTS/'codemap_tool.py'),'render','--repo',str(repo),'--json','docs/codemap/codemap.json','--output','docs/codemap/codemap.html'],capture_output=True,text=True)
             self.assertNotEqual(bypass.returncode,0)
             self.assertIn('staging',bypass.stdout)
+            bypass=subprocess.run([sys.executable,'-B',str(SCRIPTS/'codemap_tool.py'),'diff','--repo',str(repo),'--before','docs/codemap/codemap.json','--after','docs/codemap/codemap.json','--output','docs/codemap/codemap.json'],capture_output=True,text=True)
+            self.assertNotEqual(bypass.returncode,0)
+            self.assertIn('diff output',bypass.stdout)
+            read_generation(target)
             (target/'codemap.html').write_text('modified')
             with self.assertRaisesRegex(CodemapError,'hash'): read_generation(target)
             self.assertIn('artifact-integrity',tool.status_report(repo)['reasons'])
@@ -140,6 +162,15 @@ class CodemapToolTests(unittest.TestCase):
             self.assertEqual(previous,{n:(target/n).read_bytes() for n in publication.ARTIFACTS})
             with publication.WriterLock(target):
                 with self.assertRaisesRegex(CodemapError,'writer'): publication.recover(target)
+            folder=target/'.publication'; folder.mkdir()
+            for journal in [
+                {'protocol':1,'phase':'unknown','existed':{name:False for name in publication.ARTIFACTS}},
+                {'protocol':1,'phase':'prepared','existed':{name:None for name in publication.ARTIFACTS}},
+            ]:
+                saved=json.dumps(journal); (folder/'journal.json').write_text(saved)
+                with self.assertRaisesRegex(CodemapError,'invalid publication journal'): publication.recover(target)
+                self.assertEqual(previous,{name:(target/name).read_bytes() for name in publication.ARTIFACTS})
+                self.assertEqual((folder/'journal.json').read_text(),saved)
     def test_transitive_impact_test_evidence_and_real_call_flow(self):
         with tempfile.TemporaryDirectory() as raw:
             repo=init_repo(Path(raw), {'main.py':'from service import run\nif __name__ == "__main__":\n    run()\n', 'service.py':'from store import save\ndef run():\n    save()\n', 'store.py':'def save(): pass\n','tests/test_service.py':'from service import run\ndef test_run(): run()\n'})
@@ -198,8 +229,73 @@ class CodemapToolTests(unittest.TestCase):
             model,_=generate_model(repo)
             self.assertIn(('main.go','store/store.go'),links(model))
             self.assertIn(('src/lib.rs','src/store.rs'),links(model))
-            self.assertTrue(any('csharp-namespace' in g['reason'] for g in model['coverage']['unresolved_references']))
-            self.assertEqual(model['coverage']['status'],'partial')
+            self.assertIn(('App.cs','external:csharp:Demo'),links(model))
+    def test_csharp_types_resolve_through_namespaces_fields_locals_and_statics(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {
+                'App/App.cs':'using Demo.Core;\nusing System;\nnamespace Demo.App;\npublic class App {\n  private readonly Store _store;\n  public App(Store store) { _store = store; }\n  public void Run(Logger log) {\n    _store.Save();\n    var cache = new Cache();\n    cache.Put();\n    Store.Create();\n    log.Write();\n    Helper();\n    Console.WriteLine();\n    _store.Missing();\n  }\n  void Helper() {}\n}\n',
+                'Core/Store.cs':'namespace Demo.Core {\n  public class Store { public void Save() {} public static Store Create() => new Store(); }\n}\n',
+                'Core/Cache.cs':'namespace Demo.Core;\npublic record Cache { public void Put() {} }\n',
+                'Other/Logger.cs':'namespace Demo.Other;\npublic class Logger { public void Write() {} }\n'})
+            model,_=generate_model(repo)
+            calls=call_symbols(model)
+            self.assertEqual(calls,{('Core/Store.cs','Store.Save'),('Core/Store.cs','Store.Create'),('Core/Cache.cs','Cache.Put')})
+            self.assertIn(('App/App.cs','Core/Store.cs'),links(model))
+            self.assertNotIn(('App/App.cs','Other/Logger.cs'),links(model))
+            reasons={(g['path'],g['reason']) for g in model['coverage']['unresolved_references']}
+            self.assertIn(('App/App.cs','call-target-symbol-not-resolved'),reasons)
+            self.assertIn(('App/App.cs','external:csharp:System'),links(model))
+    def test_rust_calls_resolve_through_use_and_mod_paths(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'src/main.rs':'mod store;\nmod net;\nuse crate::store::{save as persist};\nuse net::get;\nfn main() {\n    persist();\n    store::load();\n    crate::net::get();\n    get();\n    helper();\n    String::new();\n    store::missing();\n}\nfn helper() {}\n', 'src/store.rs':'pub fn save() {}\npub fn load() {}\n', 'src/net.rs':'pub fn get() {}\n'})
+            model,_=generate_model(repo)
+            calls=call_symbols(model)
+            self.assertEqual(calls,{('src/store.rs','save'),('src/store.rs','load'),('src/net.rs','get')})
+            self.assertTrue(any(t['kind']=='main-function' and t['path']=='src/main.rs' for t in model['triggers']))
+            self.assertTrue(any(g['reason']=='call-target-symbol-not-resolved' for g in model['coverage']['unresolved_references']))
+    def test_rust_nested_modules_super_and_crate_root_items(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'Cargo.toml':'[package]\nname="demo"\n', 'src/main.rs':'mod app;\npub struct AppState;\nfn main() { app::apply(); }\n', 'src/app.rs':'mod dock;\nmod run;\npub use dock::apply;\n', 'src/app/dock.rs':'pub fn apply() {}\n', 'src/app/run.rs':'use super::dock::apply;\nuse crate::AppState;\nuse self::inner::x;\nfn go() { apply(); }\n', 'src/app/run/inner.rs':'pub fn x() {}\n'})
+            model,_=generate_model(repo)
+            for edge in [('src/main.rs','src/app.rs'),('src/app.rs','src/app/dock.rs'),('src/app.rs','src/app/run.rs'),('src/app/run.rs','src/app/dock.rs'),('src/app/run.rs','src/main.rs'),('src/app/run.rs','src/app/run/inner.rs')]:
+                self.assertIn(edge,links(model))
+            self.assertEqual(links(model,'calls'),{('src/app/run.rs','src/app/dock.rs'),('src/main.rs','src/app/dock.rs')})
+            self.assertFalse(any(g['reason']=='unresolved-local-import' for g in model['coverage']['unresolved_references']))
+    def test_go_receivers_locals_and_same_package_files(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'go.mod':'module example.com/demo\n', 'store/store.go':'package store\ntype Store struct{}\nfunc (s *Store) Save() { s.flush(); v := &Store{}; v.flush(); var w Store; w.flush(); helper(); len("x") }\n', 'store/flush.go':'package store\nfunc (s *Store) flush() {}\nfunc helper() {}\n'})
+            model,_=generate_model(repo)
+            self.assertEqual(links(model,'calls'),{('store/store.go','store/flush.go')})
+            self.assertEqual([e['evidence_count'] for e in model['edges'] if e['type']=='calls'],[4])
+            self.assertLessEqual(call_symbols(model),{('store/flush.go','Store.flush'),('store/flush.go','helper')})
+    def test_namespace_reexports_resolve_member_calls(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'app.ts':'import {db} from "./lib";\nimport hljs from "highlight.js";\ndb.save();\nhljs.highlight("code");\n', 'lib/index.ts':'export * as db from "./db";\n', 'lib/db.ts':'export function save() {}\n'})
+            model,_=generate_model(repo)
+            calls=call_symbols(model)
+            self.assertEqual(calls,{('lib/db.ts','save')})
+            self.assertIn(('app.ts','external:javascript:highlight.js'),links(model))
+    def test_reexport_barrels_resolve_calls_to_the_defining_file(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'app.ts':'import {save, load, drop} from "./lib";\nsave();\nload();\ndrop();\n', 'lib/index.ts':'export {write as save} from "./write";\nexport * from "./read";\nimport {remove} from "./remove";\nexport {remove as drop};\n', 'lib/write.ts':'export function write() {}\n', 'lib/read.ts':'export function load() {}\n', 'lib/remove.ts':'export function remove() {}\n'})
+            model,_=generate_model(repo)
+            calls=call_symbols(model)
+            self.assertEqual(calls,{('lib/write.ts','write'),('lib/read.ts','load'),('lib/remove.ts','remove')})
+            self.assertIn(('app.ts','lib/index.ts'),links(model))
+    def test_go_package_calls_main_trigger_and_rust_grouped_imports(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'go.mod':'module example.com/demo\n', 'main.go':'package main\nimport (\n\t"fmt"\n\tdb "example.com/demo/store"\n)\nfunc main() {\n\tdb.Save()\n\tfmt.Println()\n}\nfunc other(db int) {\n\tdb.Save()\n}\n', 'store/store.go':'package store\nfunc Save() {}\n', 'store/load.go':'package store\nfunc Load() {}\n', 'store/store_test.go':'package store\n', 'src/lib.rs':'mod net;\nmod store;\nuse crate::{net::*, store::{self, save as persist}};\nmod tests {}\n', 'src/net.rs':'pub fn get() {}\n', 'src/store.rs':'pub fn save() {}\n'})
+            model,_=generate_model(repo)
+            self.assertIn(('main.go','store/store.go'),links(model,'calls'))
+            self.assertNotIn(('main.go','store/load.go'),links(model,'calls'))
+            self.assertNotIn(('main.go','store/store_test.go'),links(model))
+            self.assertTrue(any(g['reason']=='shadowed-call-binding' and g['path']=='main.go' for g in model['coverage']['unresolved_references']))
+            self.assertTrue(any(t['kind']=='main-function' for t in model['triggers']))
+            self.assertIn(('src/lib.rs','src/net.rs'),links(model))
+            self.assertIn(('src/lib.rs','src/store.rs'),links(model))
+            reasons={g['reason'] for g in model['coverage']['unresolved_references']}
+            self.assertNotIn('rust-grouped-import-not-resolved',reasons)
+            self.assertFalse(any(g['reason']=='unresolved-local-import' and g['path']=='src/lib.rs' for g in model['coverage']['unresolved_references']))
     def test_renames_and_missing_tracked_source_remain_visible(self):
         with tempfile.TemporaryDirectory() as raw:
             repo=init_repo(Path(raw), {'a.py':'def run(): pass\n', 'other.py':'def other(): pass\n'})
@@ -213,10 +309,12 @@ class CodemapToolTests(unittest.TestCase):
             run(['git','add','-A'],repo)
             self.assertIn({'from':'a.py','to':'renamed.py'},tool.status_report(repo)['renamed_modules'])
     def test_render_escapes_embedded_script_and_works_outside_codemap(self):
-        data={'nodes':[], 'edges':[], 'flows':[], 'label':'</script><script>alert(1)</script>'}
-        rendered=tool.render_html(data,'Example <repo>')
-        self.assertIn('Example &lt;repo&gt;',rendered)
+        data={'nodes':[], 'edges':[], 'flows':[], 'label':'</script><script>alert(1)</script> __REPO_NAME__ __CODEMAP_DATA__'}
+        rendered=tool.render_html(data,'Example <repo> __CODEMAP_DATA__ __REPO_NAME__')
+        self.assertIn('Example &lt;repo&gt; __CODEMAP_DATA__ __REPO_NAME__',rendered)
         self.assertNotIn('</script><script>alert(1)',rendered)
+        embedded=re.search(r'<script id="codemap-data" type="application/json">([\s\S]*?)</script>',rendered)
+        self.assertEqual(json.loads(embedded.group(1)),data)
         with tempfile.TemporaryDirectory() as raw:
             path=Path(raw)/'preview.html'; path.write_text(rendered,encoding='utf-8'); self.assertTrue(path.is_file())
 if __name__=='__main__': unittest.main()
