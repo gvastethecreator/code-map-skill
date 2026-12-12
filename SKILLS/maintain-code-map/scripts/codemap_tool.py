@@ -185,7 +185,12 @@ def report_markdown(result: dict[str, Any]) -> str:
     if result.get('kind') == 'possible-static-impact':
         lines = ['# Possible static impact', '', 'Roots: ' + ', '.join(result['roots']), '']
         for route in result['paths']:
-            lines.append('- ' + ' -> '.join('`' + node + '`' for node in route['path']))
+            # A callers query walks against the edge. Keep the root first and show the actual dependency.
+            path = [f"`{route['path'][0]}`"]
+            for node, hop in zip(route['path'][1:], route['hops'], strict=True):
+                arrow = '->' if hop['to'] == node else '<-'
+                path.append(f"{arrow} `{node}`")
+            lines.append('- ' + ' '.join(path))
             for hop in route['hops']:
                 location = hop['evidence']['locations'][0]
                 lines.append(f"  - {hop['type']}: `{location['path']}:{location['start_line']}`")
