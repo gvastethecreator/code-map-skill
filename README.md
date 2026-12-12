@@ -87,15 +87,20 @@ After copying the complete folder, verify discovery through the host: `/skills` 
 
 ## Commands
 
-Set `<skill-root>` to the installed skill directory. Artifacts land in the target repository under `docs/codemap/`. Reuse the existing runtime and dependencies; run the install command only for initial setup or missing packages.
+Set `<skill-root>` to the installed skill directory. Artifacts land in the target repository under `docs/codemap/`. Choose the command for your task. An impact query includes freshness and needs no separate status check.
 
 ```powershell
-python -m pip install -r <skill-root>/requirements.txt
+# Query an existing map
+python <skill-root>/scripts/codemap_tool.py impact --repo . --changed --format markdown
+# Check freshness alone
 python <skill-root>/scripts/codemap_tool.py status --repo .
+# Initial setup or missing dependencies only
+python -m pip install -r <skill-root>/requirements.txt
+# Build and publish
 python <skill-root>/scripts/codemap_tool.py build --repo .
 # Review docs/codemap/.review/ before publication.
 python <skill-root>/scripts/codemap_tool.py publish --repo .
-python <skill-root>/scripts/codemap_tool.py impact --repo . --changed --format markdown
+# Recover an interrupted publication after its writer exits
 python <skill-root>/scripts/codemap_tool.py recover --repo .
 ```
 

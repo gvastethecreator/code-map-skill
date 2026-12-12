@@ -16,10 +16,16 @@ Use the existing Python 3.11+ and Git toolchain. For initial setup or missing de
 python -m pip install -r <skill-root>/requirements.txt
 ```
 
-## Workflow
+## Query an existing map
+
+For callers, affected tests or transitive reach, run `impact` directly. Inspect its JSON `freshness`, coverage, missing roots and truncation before relying on the paths. Markdown flags stale generations. Read only the affected Markdown or JSON sections for additional context. For a freshness question alone, use `status`.
+
+Report stale or missing evidence and check relevant source before drawing conclusions. A query alone does not authorize rebuilding or publishing. Static reachability cannot prove runtime effects or passing tests.
+
+## Build or refresh
 
 1. Resolve the repository root, read its instructions, and inspect Git state and existing architecture docs. Preserve unrelated work. This workflow writes only under the target's `docs/codemap/`; do not edit product code or stage files to make them discoverable.
-2. Run `status` before rebuilding. Save its changed, new, removed, and renamed paths. Source, policy, analyzer, schema, and artifact drift make the map stale; commit or dirty-state metadata alone do not. An incomplete publication requires `recover` after its writer exits.
+2. Use `status` when freshness determines whether to rebuild. Reuse current `impact` freshness or the build's `stale_before` for an already requested rebuild. Save changed, new, removed and renamed paths. Source, policy, analyzer, schema and artifact drift make the map stale. Commit or dirty-state metadata alone do not. An incomplete publication requires `recover` after its writer exits.
 3. Run `build` to stage all four artifacts and capture review diffs. The default inventory includes tracked and nonignored untracked files. Use `--inventory tracked` only when the scope calls for it; report omitted untracked files. Repeat `--scope` and `--exclude` as needed, or persist them in `docs/codemap/config.json`.
 4. Review `.review/architecture.json`, the four `.review/*.diff` files, coverage gaps, and representative source locations. Review recognized triggers and call paths against the source. Keep unsupported or unresolved constructs visible. Partial analysis may be useful; never describe it as exhaustive. Do not add inferred roles or flows to the generated JSON. Put reviewed boundary names and source-matching flow annotations in `config.json`, then rebuild.
 5. Run `publish`. It revalidates current source, serializes writers, and uses a recovery journal to replace the four files. For an already authorized unattended batch, `build --publish` performs validation and diff capture before publication. It does not substitute for source or visual review.
@@ -42,7 +48,7 @@ python <skill-root>/scripts/codemap_tool.py diff --repo <repo> --before docs/cod
 node <skill-root>/scripts/verify_codemap_browser.cjs <repo>/docs/codemap/codemap.html
 ```
 
-Agent read order: `status`, `codemap.md`, then `impact` or JSON evidence. Impact reports possible static reachability, related tests with reasons, and saved-map freshness. It does not prove runtime effects or that tests pass. Removed files can be reported as missing from the saved generation.
+Choose the command for the question. Removed files can appear as missing from the saved generation.
 
 For a drive inventory, use `generate_drive_maps.py --root <workspace-parent>` first. Add `--write` only for the requested batch. `--refresh-stale` rebuilds stale maps. The four artifacts remain one publication unit.
 

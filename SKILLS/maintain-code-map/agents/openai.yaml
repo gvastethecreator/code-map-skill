@@ -1,4 +1,4 @@
 interface:
   display_name: "Maintain Code Map"
   short_description: "Source-backed maps, impact paths, and interactive HTML"
-  default_prompt: "Use $maintain-code-map to check freshness, refresh the repository map, and report source evidence and analysis limits."
+  default_prompt: "Use $maintain-code-map for the requested impact query or map refresh. Report freshness, source evidence and analysis limits."
