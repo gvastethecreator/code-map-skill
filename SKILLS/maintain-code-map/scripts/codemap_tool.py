@@ -45,7 +45,13 @@ def resolve_output(repo: Path, value: str) -> Path:
 def status_report(repo: str | Path, lock: str = 'docs/codemap/codemap.lock',
                   scopes: list[str] | None = None, exclusions: list[str] | None = None,
                   inventory: str | None = None) -> dict[str, Any]:
-    repo = repo_root(repo)
+    report, _ = _status_and_model(repo_root(repo), lock, scopes, exclusions, inventory)
+    return report
+
+
+def _status_and_model(repo: Path, lock: str, scopes: list[str] | None = None,
+                      exclusions: list[str] | None = None, inventory: str | None = None
+                      ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     lock_path = resolve_inside(repo, lock)
     assert_readable(lock_path.parent)
     previous = read_json(lock_path) if lock_path.is_file() else None
@@ -65,10 +71,14 @@ def status_report(repo: str | Path, lock: str = 'docs/codemap/codemap.lock',
     configuration_changed = bool(previous and not schema_changed and settings != previous['inventory']['policy'])
     analyzer_changed = bool(previous and previous.get('analysis') != analyzer_signature())
     integrity_error = None
+    model = None
     if previous and not schema_changed:
         try:
-            read_generation(lock_path.parent)
+            model, verified = read_generation(lock_path.parent)
+            if verified != previous:
+                raise CodemapError('generation changed during scan; retry')
         except CodemapError as error:
+            model = None
             integrity_error = str(error)
     reasons = []
     for active, reason in ((previous is None, 'missing-lock'), (schema_changed, 'schema'), (analyzer_changed, 'analyzer'),
@@ -88,7 +98,7 @@ def status_report(repo: str | Path, lock: str = 'docs/codemap/codemap.lock',
             'schema_changed': schema_changed, 'analyzer_changed': analyzer_changed, 'configuration_changed': configuration_changed,
             'source_commit_changed': not previous or previous.get('source_commit') != run_git(repo, 'rev-parse', 'HEAD').strip(),
             'dirty_state_changed': not previous or previous.get('working_tree_dirty') != working_tree_dirty(repo),
-            'inventory': settings, 'omitted_untracked': current.omitted_untracked, 'integrity_error': integrity_error}
+            'inventory': settings, 'omitted_untracked': current.omitted_untracked, 'integrity_error': integrity_error}, model
 
 
 def capture_review(repo: Path, staging: Path, target: Path, changes: dict[str, Any]) -> list[str]:
@@ -160,12 +170,14 @@ def publish_staging(repo: Path, staging: Path, target: Path) -> dict[str, Any]:
 def command_impact(args: argparse.Namespace) -> dict[str, Any]:
     repo = repo_root(args.repo)
     model_path = resolve_inside(repo, args.json)
-    model, _ = read_generation(model_path.parent)
+    freshness, model = _status_and_model(repo, str(model_path.parent / 'codemap.lock'))
+    if model is None:
+        raise CodemapError(freshness['integrity_error'] or 'missing or incompatible map lock; rebuild the four artifacts')
     queries = args.module or []
     if args.changed:
         queries = sorted(set(queries) | set(changed_files(repo, include_untracked=model['inventory']['policy']['inventory'] == 'working-tree')))
     result = impact(model, queries, depth=args.depth, direction=args.direction, limit=args.limit)
-    result['freshness'] = status_report(repo, str(model_path.parent / 'codemap.lock'))
+    result['freshness'] = freshness
     return result
 
 
@@ -181,8 +193,11 @@ def report_markdown(result: dict[str, Any]) -> str:
         lines += ['', f"Coverage: {result['coverage']['status']}. Truncated: {result['truncated']}."]
         if result['missing']:
             lines.append('Not in this generation: ' + ', '.join(result['missing']))
-        if result.get('freshness', {}).get('stale'):
-            lines.append('The saved map is stale; refresh it to include current relationships.')
+        freshness = result.get('freshness', {})
+        if freshness.get('stale'):
+            lines.append('Stale map: ' + ', '.join(freshness['reasons']) + '. Check current source.')
+        if freshness.get('omitted_untracked'):
+            lines.append(f"Omitted untracked files: {len(freshness['omitted_untracked'])}.")
         return '\n'.join(lines) + '\n'
     return '```json\n' + json.dumps(result, indent=2, ensure_ascii=False) + '\n```\n'
 

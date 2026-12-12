@@ -68,8 +68,11 @@ class CodemapToolTests(unittest.TestCase):
             bypass=subprocess.run([sys.executable,'-B',str(SCRIPTS/'codemap_tool.py'),'diff','--repo',str(repo),'--before','docs/codemap/codemap.json','--after','docs/codemap/codemap.json','--output','docs/codemap/codemap.json'],capture_output=True,text=True)
             self.assertNotEqual(bypass.returncode,0)
             self.assertIn('diff output',bypass.stdout)
-            read_generation(target)
+            args = tool.build_parser().parse_args(['impact', '--repo', str(repo), '--module', 'src/app.py'])
+            self.assertFalse(tool.command_impact(args)['freshness']['stale'])
             (target/'codemap.html').write_text('modified')
+            with self.assertRaisesRegex(CodemapError, 'hash'):
+                tool.command_impact(args)
             with self.assertRaisesRegex(CodemapError,'hash'): read_generation(target)
             self.assertIn('artifact-integrity',tool.status_report(repo)['reasons'])
     def test_comments_strings_shadowing_and_types_do_not_create_runtime_calls(self):
