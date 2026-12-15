@@ -1,19 +1,19 @@
 # Starter prompts
 
-Use `$maintain-code-map` when the map is missing, stale, or about to change.
+Use `$maintain-code-map` before changing a shared module or to pick tests for a diff.
 
 ```text
-The code map looks stale. Refresh docs/codemap from the current repository and report unknown edges.
+Before changing the auth module, list what depends on it and which tests reference it.
 ```
 
 ```text
-Create the first code map for this repository. Do not edit product code. Publish json, md, html, and lock together.
+Which tests reference the files I changed? Do not run them yet.
 ```
 
 ```text
-Before changing the auth module, use the code map to list callers, callees, and covering tests.
+Can I move this helper? Show its callers two levels deep, including re-exports.
 ```
 
 ```text
-Module boundaries changed. Update the code map artifacts in the same change set.
+impact shows no callers for this file. Check dynamic imports and configuration before I delete it.
 ```

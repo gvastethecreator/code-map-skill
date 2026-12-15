@@ -1,4 +1,4 @@
-"""Repository inventory and reproducible analysis policy. Never writes the Git index."""
+"""Repository inventory and scan policy for the impact query. Never writes the Git index."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from typing import Any
 
 from codemap_common import CodemapError, is_analysis_path, TEXT_EXTENSIONS
 
-SCHEMA_VERSION = 2
 ANALYZER_VERSION = "syntax-1"
 DEFAULT_EXCLUDES = (
     ".agents", ".cache", ".git", ".hg", ".next", ".nuxt", ".obsidian",
@@ -19,7 +18,6 @@ DEFAULT_EXCLUDES = (
     "build", "coverage", "dist", "docs/codemap", "generated", "node_modules",
     "out", "target", "vendor", "venv",
 )
-CONFIG_PATH = "docs/codemap/config.json"
 
 
 def digest(value: Any) -> str:
@@ -60,50 +58,27 @@ def is_excluded(path: str, exclusions: list[str] | tuple[str, ...]) -> bool:
     return any(is_under(path, item) or ("/" not in item and item in parts) for item in exclusions)
 
 
-def read_config(repo: Path) -> dict[str, Any]:
-    path = repo / CONFIG_PATH
-    if not path.exists():
-        return {}
-    if not path.resolve().is_relative_to(repo):
-        raise CodemapError("code-map configuration escapes the repository")
-    try:
-        config = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError) as error:
-        raise CodemapError(f"invalid {CONFIG_PATH}: {error}") from error
-    if not isinstance(config, dict):
-        raise CodemapError(f"{CONFIG_PATH} must contain an object")
-    unknown = set(config) - {"scope", "exclude", "inventory", "boundaries", "flows"}
-    if unknown:
-        raise CodemapError(f"unknown configuration fields: {', '.join(sorted(unknown))}")
-    if not isinstance(config.get("boundaries", {}), dict) or not isinstance(config.get("flows", []), list):
-        raise CodemapError("configuration boundaries must be an object and flows must be a list")
-    return config
-
-
 def policy(repo: Path, scopes: list[str] | None = None, exclusions: list[str] | None = None,
            inventory: str | None = None) -> dict[str, Any]:
-    config = read_config(repo)
-    scope = scopes if scopes is not None else config.get("scope", ["."])
-    exclude = exclusions if exclusions is not None else config.get("exclude", [])
-    mode = inventory or config.get("inventory", "working-tree")
+    scope = scopes if scopes is not None else ["."]
+    exclude = exclusions if exclusions is not None else []
+    mode = inventory or "working-tree"
     if mode not in {"tracked", "working-tree"}:
         raise CodemapError("inventory must be tracked or working-tree")
-    if not isinstance(scope, list) or not scope or not isinstance(exclude, list):
-        raise CodemapError("scope must be a non-empty list and exclude must be a list")
+    if not scope:
+        raise CodemapError("scope must not be empty")
     return {
         "inventory": mode,
         "scope": sorted({normalize_rel(repo, item) for item in scope}),
         "exclude": sorted({*DEFAULT_EXCLUDES, *(normalize_rel(repo, item) for item in exclude)}),
-        "config_digest": digest(config),
     }
 
 
 def analyzer_signature() -> dict[str, Any]:
+    """Identify the code and parser pins that decide what a parsed file contains."""
     root = Path(__file__).resolve().parent
-    names = ("codemap_analysis.py", "codemap_inventory.py", "codemap_model.py", "generate_repository_map.py", "codemap_common.py", "codemap_artifacts.py")
-    files = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in names}
+    files = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in ("codemap_analysis.py", "codemap_common.py")}
     files["requirements.txt"] = hashlib.sha256((root.parent / "requirements.txt").read_bytes()).hexdigest()
-    files["codemap-template.html"] = hashlib.sha256((root.parent / "assets/codemap-template.html").read_bytes()).hexdigest()
     return {"version": ANALYZER_VERSION, "digest": digest(files)}
 
 
@@ -120,9 +95,6 @@ class Inventory:
     omitted_untracked: list[str]
     discovered: int
     document_only: bool
-
-    def snapshot(self) -> dict[str, Any]:
-        return {"policy": self.policy, "files": self.files, "digest": digest(self.files)}
 
 
 def scan(repo: Path, settings: dict[str, Any]) -> Inventory:
@@ -169,17 +141,8 @@ def scan(repo: Path, settings: dict[str, Any]) -> Inventory:
     return Inventory(settings, files, excluded, omitted, len(discovered), document_only)
 
 
-def content_snapshot(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    # Staging an already analyzed file changes ownership metadata, not its content.
-    return [{key: value for key, value in item.items() if key != "origin"} for item in files]
-
-
-def working_tree_dirty(repo: Path) -> bool:
-    return bool(changed_files(repo, include_untracked=True, include_codemap=False))
-
-
-def changed_files(repo: Path, *, include_untracked: bool = True, include_codemap: bool = False) -> list[str]:
+def changed_files(repo: Path, *, include_untracked: bool = True) -> list[str]:
     changed = set(filter(None, run_git(repo, "diff", "HEAD", "--name-only", "--no-renames", "-z", "--").split("\0")))
     if include_untracked:
         changed.update(filter(None, run_git(repo, "ls-files", "--others", "--exclude-standard", "-z").split("\0")))
-    return sorted(p for p in changed if include_codemap or not p.startswith("docs/codemap/"))
+    return sorted(p for p in changed if not p.startswith("docs/codemap/"))

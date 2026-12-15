@@ -3,8 +3,8 @@
   "notGrouped": "bottom",
   "groupings": [
     {
-      "title": "Code maps",
-      "description": "Evidence-backed repository maps for agents and humans.",
+      "title": "Code impact",
+      "description": "Dependents and related tests from current source.",
       "skills": [
         "maintain-code-map"
       ]

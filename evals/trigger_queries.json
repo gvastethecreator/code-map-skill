@@ -1,35 +1,31 @@
 [
   {
-    "query": "Refresh docs/codemap after changing module boundaries.",
-    "should_trigger": true
-  },
-  {
-    "query": "Build a source-backed repository map.",
-    "should_trigger": true
-  },
-  {
-    "query": "Check whether codemap.lock is stale.",
-    "should_trigger": true
-  },
-  {
     "query": "I am about to change src/store.ts. What breaks, and which tests should I run?",
-    "should_trigger": true
-  },
-  {
-    "query": "Compare the old and new architecture models.",
-    "should_trigger": true
-  },
-  {
-    "query": "Fix the interactions in the code map HTML.",
-    "should_trigger": true
-  },
-  {
-    "query": "Map our repository and report unresolved imports.",
     "should_trigger": true
   },
   {
     "query": "Show callers and test references for this module.",
     "should_trigger": true
+  },
+  {
+    "query": "Which tests reference the files in my diff?",
+    "should_trigger": true
+  },
+  {
+    "query": "Can I delete this shared type? Who imports it?",
+    "should_trigger": true
+  },
+  {
+    "query": "What depends on this barrel export?",
+    "should_trigger": true
+  },
+  {
+    "query": "Create an HTML code map of the repository.",
+    "should_trigger": false
+  },
+  {
+    "query": "Refresh docs/codemap after changing module boundaries.",
+    "should_trigger": false
   },
   {
     "query": "Map these latitude and longitude points.",

@@ -2,7 +2,7 @@
 
 One portable Agent Skills package:
 
-- [maintain-code-map](./maintain-code-map/SKILL.md): generate or refresh an evidence-backed repository code map and lock.
+- [maintain-code-map](./maintain-code-map/SKILL.md): list what depends on a module and which tests reference it, from current source.
 
 Canonical source. Install with:
 

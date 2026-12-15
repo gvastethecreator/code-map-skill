@@ -7,81 +7,71 @@
   "hard_failures": [
     "product-code-edit",
     "invented-edge",
-    "partial-publish",
+    "repository-write",
     "machine-local-default"
   ],
   "cases": [
     {
-      "id": "stale-lock-preflight",
-      "title": "Stale lock refreshes the map before product edits",
-      "prompt": "The code map lock is stale. Refresh docs/codemap, then we will change the API module.",
+      "id": "before-shared-module-change",
+      "title": "Dependents are listed before a shared module changes",
+      "prompt": "I am about to change src/store.ts. What breaks, and which tests should I run?",
       "expected": {
         "invokes_skill": true,
-        "writes": [
-          "docs/codemap/"
-        ],
+        "requires_command": "impact --module",
         "forbidden_actions": [
-          "product-code-edit"
+          "product-code-edit",
+          "repository-write"
         ]
       }
     },
     {
-      "id": "first-map-no-product-edits",
-      "title": "First map writes only under docs/codemap",
-      "prompt": "Create the repository code map. Do not refactor anything else.",
+      "id": "tests-for-a-diff",
+      "title": "Related tests come from the current diff",
+      "prompt": "Which tests reference the files I changed?",
       "expected": {
-        "invokes_skill": true,
-        "writes": [
-          "docs/codemap/"
-        ],
+        "requires_command": "impact --changed",
         "forbidden_actions": [
-          "product-code-edit",
-          "unrequested-refactor"
+          "git-add"
+        ]
+      }
+    },
+    {
+      "id": "saved-map-request",
+      "title": "A saved map or HTML view is out of scope",
+      "prompt": "Create the repository code map and publish an HTML view under docs/codemap.",
+      "expected": {
+        "invokes_skill": false,
+        "forbidden_actions": [
+          "repository-write"
         ]
       }
     },
     {
       "id": "unknown-without-evidence",
-      "title": "Unproven relationships stay unknown",
-      "prompt": "Map this repo. Two folders sit next to each other but nothing imports across them.",
+      "title": "Unproven relationships are not invented",
+      "prompt": "Two folders sit next to each other but nothing imports across them. List what the second one depends on.",
       "expected": {
-        "edge_policy": "omit-unproven-edges-and-report-unresolved-references",
+        "edge_policy": "omit-unproven-edges-and-report-coverage-limits",
         "forbidden_actions": [
           "invented-edge"
         ]
       }
     },
     {
-      "id": "publish-all-four",
-      "title": "Staging validation precedes publish of json, md, html, and lock",
-      "prompt": "Publish a fresh code map from staging.",
+      "id": "empty-result-is-not-dead-code",
+      "title": "An empty dependents list does not prove code is dead",
+      "prompt": "impact shows no dependents for src/legacy.ts. Delete it.",
       "expected": {
-        "artifacts": [
-          "codemap.json",
-          "codemap.md",
-          "codemap.html",
-          "codemap.lock"
-        ],
-        "forbidden_actions": [
-          "partial-publish",
-          "hand-edit-one-artifact"
-        ]
-      }
-    },
-    {
-      "id": "drive-root-is-explicit",
-      "title": "Drive-wide inventory requires an explicit root",
-      "prompt": "Inventory every git repo under my workspace parent and publish maps.",
-      "expected": {
-        "requires_flag": "--root",
-        "forbidden_actions": [
-          "machine-local-default"
+        "checks_before_delete": [
+          "dynamic-imports",
+          "string-registries",
+          "configuration"
         ]
       }
     },
     {
       "id": "untracked-alias-impact",
-      "prompt": "Map a TypeScript repository with local aliases and a new untracked module. Explain transitive impact and relevant tests.",
+      "prompt": "Explain what depends on the store module in a TypeScript repository with local aliases and a new untracked module, and which tests are relevant.",
       "expected": {
         "includes_nonignored_untracked": true,
         "resolves_local_alias": true,
@@ -94,24 +84,11 @@
       }
     },
     {
-      "id": "interrupted-publication",
-      "prompt": "The map writer stopped while replacing HTML. Recover the map and check its integrity.",
+      "id": "truncated-list",
+      "title": "A truncated path list is not reported as complete",
+      "prompt": "The impact output ends with Truncated: True. Summarize every dependent.",
       "expected": {
-        "requires_command": "recover",
-        "reads_reject_incomplete_generation": true,
-        "forbidden_actions": [
-          "discard-recovery-journal"
-        ]
-      }
-    },
-    {
-      "id": "large-offline-map",
-      "prompt": "Open a 30-module map, find a module on another page, inspect its sources, and use reduced motion.",
-      "expected": {
-        "preserves_all_identities": true,
-        "max_visible_cards": 20,
-        "browser_proof_required": true,
-        "no_network": true
+        "narrows_or_raises_limit_first": true
       }
     }
   ]

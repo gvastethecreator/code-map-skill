@@ -1,6 +1,6 @@
 ---
 name: maintain-code-map
-description: "Find what depends on a module and which tests cover it, from current source. Use before changing, moving or deleting a shared module, export or type; to pick the tests affected by a diff; or when the user asks for a code map. Not for geographic maps or conceptual diagrams."
+description: "Find what depends on a module and which tests reference it, from current source. Use before changing, moving or deleting a shared module, export or type; or to pick the tests affected by a diff. Not for geographic maps, conceptual diagrams or saved architecture maps."
 license: MIT
 ---
 
@@ -22,24 +22,20 @@ After the edit, list the tests that reference the changed files:
 python <skill-root>/scripts/codemap_tool.py impact --repo <repo> --changed
 ```
 
-The query parses current source, so it needs no saved map and never goes stale. It writes nothing in the repository. The first run takes seconds to half a minute; later runs reparse only changed files from a per-user cache.
+The query parses current source, so it never goes stale. It writes nothing in the repository. The first run takes seconds to half a minute; later runs reparse only changed files from a per-user cache. There is no saved map or HTML view; a request for one is out of scope. Answer it with the dependents and tests of the module the user cares about.
 
 - It beats text search where importers do not name the file: barrel re-exports, aliases, C# namespaces, Rust and Go packages. For one literal string or a file with few users, use `rg`.
-- Defaults: direct callers, 40 paths. Repeat `--module` for several files. Widen with `--depth 2`, `--direction callees|both` or `--limit` only when the direct answer leaves a question open. If the output says `Truncated: True`, narrow the module or raise the limit before claiming the list is complete.
-- Dependents are static evidence. An empty list does not prove code is dead: check dynamic imports, string registries and configuration before deleting. A related test is a reference, not coverage or a pass.
+- Defaults: direct callers, 40 paths, Markdown. Repeat `--module` for several files or folders. Widen with `--depth 0-20`, `--direction callees|both` or `--limit 1-1000` only when the direct answer leaves a question open. `--format json` adds hop evidence, entrypoints, flows and coverage.
+- `--limit` caps listed paths only. Tests, entrypoints and flows cover everything within depth. If the output says `Truncated: True`, narrow the module or raise the limit before claiming the path list is complete.
+- Narrow the inventory with repeated `--scope <path>` and `--exclude <path>` (literal repository-relative prefixes, not globs), or `--inventory tracked` to skip untracked files; they are listed as omitted. Dependencies, build output, caches, `.scratch` and `docs/codemap` are always excluded.
 
-## Publish a saved map
+## Limits
 
-Only when the user asks for saved map files or the HTML view. They go stale with every edit and add megabytes to Git. Never create, refresh or commit them as part of other work.
+Dependents are static evidence. An empty list does not prove code is dead: check dynamic imports, string registries and configuration before deleting. A related test is a reference, not coverage or a pass. `Coverage: partial` means some file or reference was not resolved. The output gives counts, not names.
 
-Read [artifact-contract.md](references/artifact-contract.md) first. Reuse the command prefix above with the appropriate subcommand and `--repo`.
-
-1. Check repository instructions, Git state and architecture docs. Preserve unrelated work. Write only under `docs/codemap/`. Never stage source to make it discoverable.
-2. Reuse build's `stale_before`. Run `status` alone for freshness. Commit or dirty-state metadata alone do not require a rebuild. For interrupted publication run `recover` after the writer exits.
-3. Run `build` to stage and validate JSON, Markdown, HTML and lock together. Default inventory includes nonignored untracked files. Use `--inventory tracked` only for that scope and report omissions. Repeat `--scope` or `--exclude` as needed.
-4. Review `.review/architecture.json`, all four diffs, gaps, triggers and representative source locations. Use no-index diffs for new files. For architecture comparisons use `diff --before <json> --after <json>`. Put reviewed annotations in `config.json` and rebuild. Never invent edges.
-5. Run `publish` for journaled replacement with revalidation and recovery. Reserve `build --publish` for authorized unattended batches. Keep source review. Use `validate --dir <directory>` for a separate validation request.
-6. For renderer changes read [diagram-grammar.md](references/diagram-grammar.md). For renderer or interaction changes or requested browser proof run `node <skill-root>/scripts/verify_codemap_browser.cjs <repo>/docs/codemap/codemap.html` with Chrome, Edge or Chromium. Inspect a screenshot for visual changes.
-7. Report drift, written files, coverage gaps, checks and limits. Separate structural and browser proof.
-
-For a drive inventory run `scripts/generate_drive_maps.py --root <workspace-parent>` first. Add `--write` only for an authorized batch and `--refresh-stale` for stale maps.
+- JavaScript and TypeScript: imports, re-exports (`export {x} from`, `export * from`, `export * as ns from`), literal `require` and dynamic `import`, direct calls through known imports, `tsconfig`/`jsconfig` `extends`, `baseUrl` and `paths`, workspace package entries. Object methods, computed dispatch and runtime bindings stay unresolved.
+- Python: imports, top-level definitions, direct calls through known bindings. Dynamic loaders and monkey patches are outside the model.
+- Go: `go.mod` packages, calls through import aliases, same-package calls across files, methods on typed receivers and locals. `_test.go` files count only as test callers.
+- Rust: `mod` and `use` paths with `crate`, `self`, `super`, groups, aliases and re-exports; calls through those bindings. Trait dispatch, method calls on values and macros stay unresolved.
+- C#: namespaces, declared types and calls on typed fields, parameters and locals. Inherited members, extension methods and interface dispatch stay unresolved. Unknown namespaces become `external:` nodes.
+- `SKILL.md` links to another `SKILL.md`, and `package.json` entries, count as reads. Other languages, malformed syntax and files over 2 MB stay in coverage with their status. No source is executed.

@@ -9,66 +9,39 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/gvastethecreator/code-map-skill?style=flat-square" /></a>
 </p>
 
-[Site](https://gvastethecreator.github.io/code-map-skill/) · [Install](#install) · [Examples](#examples) · [Use it when](#use-it-when) · [Contributing](CONTRIBUTING.md)
+[Site](https://gvastethecreator.github.io/code-map-skill/) · [Install](#install) · [Use it when](#use-it-when) · [Limits](#limits) · [Contributing](CONTRIBUTING.md)
 
-An impact query parses the working tree and writes nothing in the repository. A saved map (JSON, Markdown, HTML, and a freshness lock) is optional, for people who want to browse the architecture.
+One query, no saved files. It parses the working tree, prints the answer, and writes nothing in your repository.
 
-The live site is [gvastethecreator.github.io/code-map-skill](https://gvastethecreator.github.io/code-map-skill/). GitHub Pages serves the `docs/` folder from `main`.
+```text
+$ python <skill-root>/scripts/codemap_tool.py impact --repo . --module src/store.ts
 
-## Examples
+# Possible static impact
 
-Four fictional infrastructures. Each cell opens the live HTML map. GitHub does not run the diagram inside this README.
+Roots: src/store.ts
 
-<table>
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <a href="https://gvastethecreator.github.io/code-map-skill/examples/checkout-api/codemap.html"><img src="docs/examples/checkout-api.png" alt="northstar-checkout layered API map" width="100%" /></a>
-      <p><b>Checkout API</b><br>Gateway, domain services, Postgres, and Stripe.</p>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <a href="https://gvastethecreator.github.io/code-map-skill/examples/event-ingest/codemap.html"><img src="docs/examples/event-ingest.png" alt="harbor-ingest event-driven map" width="100%" /></a>
-      <p><b>Event ingest</b><br>Publish/subscribe workers, a queue, and side effects.</p>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <a href="https://gvastethecreator.github.io/code-map-skill/examples/desktop-studio/codemap.html"><img src="docs/examples/desktop-studio.png" alt="lumen-studio desktop host map" width="100%" /></a>
-      <p><b>Desktop studio</b><br>Electron main, preload bridge, UI, and a sidecar.</p>
-    </td>
-    <td align="center" valign="top" width="50%">
-      <a href="https://gvastethecreator.github.io/code-map-skill/examples/edge-platform/codemap.html"><img src="docs/examples/edge-platform.png" alt="ember-edge worker platform map" width="100%" /></a>
-      <p><b>Edge platform</b><br>Worker, Durable Objects, D1/KV/R2, and one unknown hop.</p>
-    </td>
-  </tr>
-</table>
+- `src/store.ts` <- `src/api/checkout.ts` (calls, src/api/checkout.ts:2)
+- `src/store.ts` <- `src/index.ts` (imports, src/index.ts:1)
+- `src/store.ts` <- `src/ui/CartButton.ts` (calls, src/ui/CartButton.ts:2)
+- `src/store.ts` <- `src/ui/Summary.ts` (imports, src/ui/Summary.ts:1)
+- `src/store.ts` <- `tests/store.test.ts` (imports, tests/store.test.ts:1)
 
-Source JSON lives in [`examples/`](examples/). HTML copies live in [`docs/examples/`](docs/examples/). Rebuild the gallery from the skill repo:
+## Related tests
 
-```powershell
-python scripts/build_examples.py
-node scripts/capture_examples.cjs --output-dir .scratch/screenshots/codemap-gallery
+- `tests/checkout.test.ts`
+- `tests/store.test.ts`
+
+Coverage: complete, 7 of 7 files analyzed. Truncated: False.
 ```
 
-Review the captured PNGs, then copy the approved gallery images into `docs/examples/`. Captures use the actual controls and layout.
+`src/api/checkout.ts` imports from the barrel `src/index.ts`, yet the query still traces its call to `src/store.ts`. Every line carries the file and line that prove it.
 
 ## Use it when
 
-- You need callers, callees, and impact for a shared module before touching it.
+- You are about to change, move or delete a shared module, export or type and need its callers.
 - You changed files and want the tests that reference them.
-- You want a browsable HTML map. Saved maps go stale with every edit and can add megabytes to Git, so keep them only where people read them.
 
-Do not use it to invent architecture from folder names. Unproven relationships stay `unknown`. Do not edit product code while generating the map.
-
-## What it provides
-
-- Source spans and resolved targets from syntax parsers, with explicit coverage gaps.
-- Tracked and nonignored untracked inventory, without staging source files.
-- Transitive impact paths, related tests with reasons, and source-backed call paths.
-- A complete JSON graph with a paged HTML hierarchy, global search, and evidence inspection.
-- Smooth, interruptible camera movement; keyboard controls and reduced motion support.
-- Review diffs before publication and recovery after an interrupted four-file update.
-
-`build` stages by default. Use `publish` after review, or `build --publish` for an authorized unattended batch. Configuration, resolver limits, schema 2, and recovery are described in the [artifact contract](SKILLS/maintain-code-map/references/artifact-contract.md). Older maps need regeneration from source. Static relationships do not prove execution or test coverage.
+It beats text search where importers do not name the file: barrel re-exports, aliases, C# namespaces, Rust and Go packages. For one literal string, use `rg`.
 
 ## Install
 
@@ -82,56 +55,46 @@ For manual project installation, copy or link `SKILLS/maintain-code-map` to the 
 - Claude Code: `.claude/skills/maintain-code-map` or `~/.claude/skills/maintain-code-map`
 - OpenCode: `.opencode/skills/maintain-code-map` or `~/.config/opencode/skills/maintain-code-map`
 
-After copying the complete folder, verify discovery through the host: `/skills` in Codex, `/maintain-code-map` in Claude Code, or `opencode debug skill` in OpenCode.
+After copying the complete folder, verify discovery through the host: `/skills` in Codex, `/maintain-code-map` in Claude Code, or `opencode debug skill` in OpenCode. Python 3.11+ and Git are required. Install the pinned parsers once with `python -m pip install -r <skill-root>/requirements.txt`.
 
 ## Commands
 
-Set `<skill-root>` to the installed skill directory. Saved artifacts land in the target repository under `docs/codemap/`. Only saved maps need `build` and `publish`.
+Set `<skill-root>` to the installed skill directory.
 
 ```powershell
-# Query current source; no saved map needed
+# Dependents of one or more files or folders
 python <skill-root>/scripts/codemap_tool.py impact --repo . --module src/store.ts
+# Tests that reference the files in the current diff
 python <skill-root>/scripts/codemap_tool.py impact --repo . --changed
-# Check whether a saved map is stale
-python <skill-root>/scripts/codemap_tool.py status --repo .
-# Initial setup or missing dependencies only
-python -m pip install -r <skill-root>/requirements.txt
-# Build and publish
-python <skill-root>/scripts/codemap_tool.py build --repo .
-# Review docs/codemap/.review/ before publication.
-python <skill-root>/scripts/codemap_tool.py publish --repo .
-# Recover an interrupted publication after its writer exits
-python <skill-root>/scripts/codemap_tool.py recover --repo .
 ```
 
-Drive-wide inventory needs an explicit root. Pass the parent of your checkouts, not a hardcoded drive letter:
+| Option | Default | Effect |
+| --- | --- | --- |
+| `--module <path>` | | File or folder to query. Repeat for several. |
+| `--changed` | off | Add every file in the current Git diff, including untracked files. |
+| `--depth 0-20` | 1 | How many hops to follow. |
+| `--direction callers\|callees\|both` | callers | Who depends on it, what it depends on, or both. |
+| `--limit 1-1000` | 40 | Maximum listed paths. Related tests, entrypoints and flows still cover everything within depth. |
+| `--format markdown\|json` | markdown | JSON adds hop evidence, entrypoints, flows and coverage details. |
+| `--scope`, `--exclude <path>` | repository | Literal repository-relative path prefixes. Repeatable. |
+| `--inventory tracked\|working-tree` | working-tree | `tracked` skips untracked files and lists them as omitted. |
 
-```powershell
-python <skill-root>/scripts/generate_drive_maps.py --root <workspace-parent>
-python <skill-root>/scripts/generate_drive_maps.py --root <workspace-parent> --write
-```
+The first run on a large repository takes seconds to half a minute. Parsed files are cached per user by content digest (`%LOCALAPPDATA%/maintain-code-map` or `$XDG_CACHE_HOME/maintain-code-map`) and expire after 30 days.
 
-Optional Chrome DevTools Protocol smoke after HTML render:
+## Limits
 
-```powershell
-node <skill-root>/scripts/verify_codemap_browser.cjs docs/codemap/codemap.html
-```
+Results are static evidence. An empty list does not prove code is dead: dynamic imports, string registries and configuration are invisible to it. A related test is a reference, not coverage or a pass. `Coverage: partial` means some file or reference was not resolved. Object methods, computed dispatch, trait and interface dispatch, macros and runtime bindings stay unresolved rather than guessed. The full per-language list is in [SKILL.md](SKILLS/maintain-code-map/SKILL.md).
 
 ## Package layout
 
-- [SKILL.md](./SKILLS/maintain-code-map/SKILL.md): router, process, and command list.
-- [artifact-contract.md](./SKILLS/maintain-code-map/references/artifact-contract.md): JSON, Markdown, HTML, lock, and report contracts.
-- [diagram-grammar.md](./SKILLS/maintain-code-map/references/diagram-grammar.md): visual rules for the HTML view.
-- [codemap_tool.py](./SKILLS/maintain-code-map/scripts/codemap_tool.py): status, build, validate, publish, recover, impact, and architecture diff.
-- [generate_repository_map.py](./SKILLS/maintain-code-map/scripts/generate_repository_map.py): syntax-backed source inventory.
-- [generate_drive_maps.py](./SKILLS/maintain-code-map/scripts/generate_drive_maps.py): Git-root inventory and validated batch publish.
-- [evals/cases.json](./evals/cases.json): routing and safety cases.
-- [examples/](./examples/): sample JSON models and local HTML maps.
-- [docs/](./docs/): GitHub Pages site, example HTML copies, and gallery screenshots.
+- [SKILL.md](SKILLS/maintain-code-map/SKILL.md): the router, options and resolver limits.
+- [codemap_tool.py](SKILLS/maintain-code-map/scripts/codemap_tool.py): the `impact` command.
+- [codemap_analysis.py](SKILLS/maintain-code-map/scripts/codemap_analysis.py): syntax parsing and import, call and test resolution.
+- [codemap_live.py](SKILLS/maintain-code-map/scripts/codemap_live.py): inventory scan and the per-user parse cache.
+- [evals/cases.json](evals/cases.json): routing and safety cases.
+- [docs/](docs/): the GitHub Pages landing page.
 
 ## Verify
-
-Python 3.11+, Git, and the pinned syntax packages in `SKILLS/maintain-code-map/requirements.txt` are required. Node is optional and only needed for the browser smoke script.
 
 ```powershell
 python scripts/validate_package.py
@@ -141,4 +104,3 @@ python -B -m unittest SKILLS/maintain-code-map/scripts/test_codemap_tool.py
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
