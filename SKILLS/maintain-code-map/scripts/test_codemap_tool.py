@@ -20,6 +20,7 @@ def run(command, cwd):
     if result.returncode: raise AssertionError(result.stderr or result.stdout)
     return result.stdout
 def init_repo(root, files):
+    root = root.resolve()  # Windows runners hand out 8.3 temp paths
     for relative, content in files.items():
         path = root / relative; path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding='utf-8')
