@@ -12,7 +12,7 @@
     "should_trigger": true
   },
   {
-    "query": "Explain the transitive impact of src/store.ts from the saved map.",
+    "query": "I am about to change src/store.ts. What breaks, and which tests should I run?",
     "should_trigger": true
   },
   {

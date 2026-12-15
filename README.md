@@ -1,6 +1,6 @@
 # Maintain Code Map
 
-> A portable [Agent Skills](https://agentskills.io/) workflow that builds one evidence-backed model of a repository: JSON, Markdown, HTML, and a freshness lock.
+> A portable [Agent Skills](https://agentskills.io/) workflow that tells an agent what depends on a module and which tests reference it, from current source.
 
 <p align="center">
   <a href="https://github.com/gvastethecreator/code-map-skill/actions/workflows/validate.yml"><img alt="Validation status" src="https://img.shields.io/github/actions/workflow/status/gvastethecreator/code-map-skill/validate.yml?branch=main&label=validate&style=flat-square" /></a>
@@ -11,7 +11,7 @@
 
 [Site](https://gvastethecreator.github.io/code-map-skill/) · [Install](#install) · [Examples](#examples) · [Use it when](#use-it-when) · [Contributing](CONTRIBUTING.md)
 
-Agents read Markdown first. Humans open the HTML map. The lock records source and analyzer fingerprints so a later agent can tell whether the map is stale before it edits product code.
+An impact query parses the working tree and writes nothing in the repository. A saved map (JSON, Markdown, HTML, and a freshness lock) is optional, for people who want to browse the architecture.
 
 The live site is [gvastethecreator.github.io/code-map-skill](https://gvastethecreator.github.io/code-map-skill/). GitHub Pages serves the `docs/` folder from `main`.
 
@@ -53,10 +53,9 @@ Review the captured PNGs, then copy the approved gallery images into `docs/examp
 
 ## Use it when
 
-- A repository needs a first code map under `docs/codemap/`.
-- A code-changing task needs a preflight against `docs/codemap/codemap.lock`.
-- Module boundaries, dependencies, routes, databases, queues, or major data flows changed.
-- You need callers, callees, and impact for one module before touching it.
+- You need callers, callees, and impact for a shared module before touching it.
+- You changed files and want the tests that reference them.
+- You want a browsable HTML map. Saved maps go stale with every edit and can add megabytes to Git, so keep them only where people read them.
 
 Do not use it to invent architecture from folder names. Unproven relationships stay `unknown`. Do not edit product code while generating the map.
 
@@ -87,12 +86,13 @@ After copying the complete folder, verify discovery through the host: `/skills` 
 
 ## Commands
 
-Set `<skill-root>` to the installed skill directory. Artifacts land in the target repository under `docs/codemap/`. Choose the command for your task. An impact query includes freshness and needs no separate status check.
+Set `<skill-root>` to the installed skill directory. Saved artifacts land in the target repository under `docs/codemap/`. Only saved maps need `build` and `publish`.
 
 ```powershell
-# Query an existing map
-python <skill-root>/scripts/codemap_tool.py impact --repo . --changed --format markdown
-# Check freshness alone
+# Query current source; no saved map needed
+python <skill-root>/scripts/codemap_tool.py impact --repo . --module src/store.ts
+python <skill-root>/scripts/codemap_tool.py impact --repo . --changed
+# Check whether a saved map is stale
 python <skill-root>/scripts/codemap_tool.py status --repo .
 # Initial setup or missing dependencies only
 python -m pip install -r <skill-root>/requirements.txt

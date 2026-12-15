@@ -1,29 +1,41 @@
 ---
 name: maintain-code-map
-description: "Build or refresh a source-backed repository code map, check map freshness, explain transitive change impact, or compare architecture changes. Use for docs/codemap artifacts and their interactive HTML. Do not use for geographic maps, generic diagrams, or product implementation."
+description: "Find what depends on a module and which tests cover it, from current source. Use before changing, moving or deleting a shared module, export or type; to pick the tests affected by a diff; or when the user asks for a code map. Not for geographic maps or conceptual diagrams."
 license: MIT
 ---
 
 # Maintain Code Map
 
-Use Python 3.11+ and Git. Install `requirements.txt` with the same interpreter only for setup or missing parsers. Keep the four artifacts on disk.
+Use Python 3.11+ and Git. Install `requirements.txt` with the same interpreter only when parsers are missing.
 
-## Read an existing map
+## Query impact
 
-```powershell
-python <skill-root>/scripts/codemap_tool.py impact --repo <repo> --module <path> --depth 1 --limit 6 --format markdown
+Before changing a shared module, list its dependents:
+
+```
+python <skill-root>/scripts/codemap_tool.py impact --repo <repo> --module <path>
 ```
 
-Repeat `--module` in one call or use `--changed`. Default direction is callers. Use `--direction callees` or `both` as needed. Check staleness, omitted files, missing roots, coverage and truncation. Expand only unresolved paths. Use JSON for exact drift, tests, flows or machine processing. Run `status` alone for freshness.
+After the edit, list the tests that reference the changed files:
 
-Check stale or missing evidence in source. Imports alone cannot prove a call flow. Static paths cannot prove runtime effects or passing tests. A query never authorizes publication.
+```
+python <skill-root>/scripts/codemap_tool.py impact --repo <repo> --changed
+```
 
-## Generate or validate
+The query parses current source, so it needs no saved map and never goes stale. It writes nothing in the repository. The first run takes seconds to half a minute; later runs reparse only changed files from a per-user cache.
+
+- It beats text search where importers do not name the file: barrel re-exports, aliases, C# namespaces, Rust and Go packages. For one literal string or a file with few users, use `rg`.
+- Defaults: direct callers, 40 paths. Repeat `--module` for several files. Widen with `--depth 2`, `--direction callees|both` or `--limit` only when the direct answer leaves a question open. If the output says `Truncated: True`, narrow the module or raise the limit before claiming the list is complete.
+- Dependents are static evidence. An empty list does not prove code is dead: check dynamic imports, string registries and configuration before deleting. A related test is a reference, not coverage or a pass.
+
+## Publish a saved map
+
+Only when the user asks for saved map files or the HTML view. They go stale with every edit and add megabytes to Git. Never create, refresh or commit them as part of other work.
 
 Read [artifact-contract.md](references/artifact-contract.md) first. Reuse the command prefix above with the appropriate subcommand and `--repo`.
 
 1. Check repository instructions, Git state and architecture docs. Preserve unrelated work. Write only under `docs/codemap/`. Never stage source to make it discoverable.
-2. Reuse impact freshness or build's `stale_before`. Commit or dirty-state metadata alone do not require a rebuild. For interrupted publication run `recover` after the writer exits.
+2. Reuse build's `stale_before`. Run `status` alone for freshness. Commit or dirty-state metadata alone do not require a rebuild. For interrupted publication run `recover` after the writer exits.
 3. Run `build` to stage and validate JSON, Markdown, HTML and lock together. Default inventory includes nonignored untracked files. Use `--inventory tracked` only for that scope and report omissions. Repeat `--scope` or `--exclude` as needed.
 4. Review `.review/architecture.json`, all four diffs, gaps, triggers and representative source locations. Use no-index diffs for new files. For architecture comparisons use `diff --before <json> --after <json>`. Put reviewed annotations in `config.json` and rebuild. Never invent edges.
 5. Run `publish` for journaled replacement with revalidation and recovery. Reserve `build --publish` for authorized unattended batches. Keep source review. Use `validate --dir <directory>` for a separate validation request.

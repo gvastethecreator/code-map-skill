@@ -68,11 +68,7 @@ class CodemapToolTests(unittest.TestCase):
             bypass=subprocess.run([sys.executable,'-B',str(SCRIPTS/'codemap_tool.py'),'diff','--repo',str(repo),'--before','docs/codemap/codemap.json','--after','docs/codemap/codemap.json','--output','docs/codemap/codemap.json'],capture_output=True,text=True)
             self.assertNotEqual(bypass.returncode,0)
             self.assertIn('diff output',bypass.stdout)
-            args = tool.build_parser().parse_args(['impact', '--repo', str(repo), '--module', 'src/app.py'])
-            self.assertFalse(tool.command_impact(args)['freshness']['stale'])
             (target/'codemap.html').write_text('modified')
-            with self.assertRaisesRegex(CodemapError, 'hash'):
-                tool.command_impact(args)
             with self.assertRaisesRegex(CodemapError,'hash'): read_generation(target)
             self.assertIn('artifact-integrity',tool.status_report(repo)['reasons'])
     def test_comments_strings_shadowing_and_types_do_not_create_runtime_calls(self):
@@ -175,8 +171,19 @@ class CodemapToolTests(unittest.TestCase):
                 self.assertEqual(previous,{name:(target/name).read_bytes() for name in publication.ARTIFACTS})
                 self.assertEqual((folder/'journal.json').read_text(),saved)
     def test_transitive_impact_test_evidence_and_real_call_flow(self):
-        with tempfile.TemporaryDirectory() as raw:
+        with tempfile.TemporaryDirectory() as raw, tempfile.TemporaryDirectory() as cache:
             repo=init_repo(Path(raw), {'main.py':'from service import run\nif __name__ == "__main__":\n    run()\n', 'service.py':'from store import save\ndef run():\n    save()\n', 'store.py':'def save(): pass\n','tests/test_service.py':'from service import run\ndef test_run(): run()\n'})
+            args=tool.build_parser().parse_args(['impact','--repo',str(repo),'--module','store.py','--module','service.py'])
+            with patch.object(generator,'cache_directory',return_value=Path(cache)):
+                cold=tool.command_impact(args)
+                with patch.object(generator,'parse_file',side_effect=AssertionError('cache miss')):
+                    self.assertEqual(tool.command_impact(args),cold)
+                source=(repo/'main.py').read_text()
+                (repo/'main.py').write_text('')
+                self.assertNotIn('main.py',[p['module'] for p in tool.command_impact(args)['paths']])
+                (repo/'main.py').write_text(source)
+            self.assertIn('main.py',[p['module'] for p in cold['paths']])
+            self.assertEqual(run(['git','status','--porcelain'],repo),'')
             model,_=generate_model(repo)
             result=impact(model,['store.py'],depth=3)
             self.assertTrue(any(p['path']==['store.py','service.py','main.py'] for p in result['paths']))

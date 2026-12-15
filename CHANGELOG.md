@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking:** `impact` analyzes current source instead of a saved map. It needs no `docs/codemap/`, writes nothing in the repository, and caches parsed files per user. It prints Markdown by default with depth 1 and 40 paths; `--json` is removed.
+- Saved maps and HTML are opt-in. Code changes no longer call for a map refresh.
 - Resolve JavaScript/TypeScript calls through re-export barrels, Go cross-package calls and `main` triggers, and grouped Rust `use` imports. Go package imports no longer include `_test.go` files, and inline Rust modules no longer create file imports.
 - Resolve C# namespaces to referenced types and calls through static, same-class, field, property, parameter, and typed-local members.
 - Resolve Rust calls through `use`/`mod` bindings, path calls, and `use` re-exports, with correct `self`/`super`/crate-root module rules and `main` triggers.

@@ -20,7 +20,7 @@ from codemap_inventory import CONFIG_PATH, SCHEMA_VERSION, analyzer_signature, c
 from codemap_model import change_summary, impact, semantic_diff
 from codemap_artifacts import read_generation, read_json, render_markdown, validate_directory, write_views
 from codemap_publish import ARTIFACTS, WriterLock, assert_readable, publish_locked, recover, write_atomic, write_json
-from generate_repository_map import generate
+from generate_repository_map import generate, live_model
 
 
 def utc_now() -> str:
@@ -45,13 +45,7 @@ def resolve_output(repo: Path, value: str) -> Path:
 def status_report(repo: str | Path, lock: str = 'docs/codemap/codemap.lock',
                   scopes: list[str] | None = None, exclusions: list[str] | None = None,
                   inventory: str | None = None) -> dict[str, Any]:
-    report, _ = _status_and_model(repo_root(repo), lock, scopes, exclusions, inventory)
-    return report
-
-
-def _status_and_model(repo: Path, lock: str, scopes: list[str] | None = None,
-                      exclusions: list[str] | None = None, inventory: str | None = None
-                      ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    repo = repo_root(repo)
     lock_path = resolve_inside(repo, lock)
     assert_readable(lock_path.parent)
     previous = read_json(lock_path) if lock_path.is_file() else None
@@ -71,14 +65,12 @@ def _status_and_model(repo: Path, lock: str, scopes: list[str] | None = None,
     configuration_changed = bool(previous and not schema_changed and settings != previous['inventory']['policy'])
     analyzer_changed = bool(previous and previous.get('analysis') != analyzer_signature())
     integrity_error = None
-    model = None
     if previous and not schema_changed:
         try:
-            model, verified = read_generation(lock_path.parent)
+            _, verified = read_generation(lock_path.parent)
             if verified != previous:
                 raise CodemapError('generation changed during scan; retry')
         except CodemapError as error:
-            model = None
             integrity_error = str(error)
     reasons = []
     for active, reason in ((previous is None, 'missing-lock'), (schema_changed, 'schema'), (analyzer_changed, 'analyzer'),
@@ -98,7 +90,7 @@ def _status_and_model(repo: Path, lock: str, scopes: list[str] | None = None,
             'schema_changed': schema_changed, 'analyzer_changed': analyzer_changed, 'configuration_changed': configuration_changed,
             'source_commit_changed': not previous or previous.get('source_commit') != run_git(repo, 'rev-parse', 'HEAD').strip(),
             'dirty_state_changed': not previous or previous.get('working_tree_dirty') != working_tree_dirty(repo),
-            'inventory': settings, 'omitted_untracked': current.omitted_untracked, 'integrity_error': integrity_error}, model
+            'inventory': settings, 'omitted_untracked': current.omitted_untracked, 'integrity_error': integrity_error}
 
 
 def capture_review(repo: Path, staging: Path, target: Path, changes: dict[str, Any]) -> list[str]:
@@ -169,40 +161,32 @@ def publish_staging(repo: Path, staging: Path, target: Path) -> dict[str, Any]:
 
 def command_impact(args: argparse.Namespace) -> dict[str, Any]:
     repo = repo_root(args.repo)
-    model_path = resolve_inside(repo, args.json)
-    freshness, model = _status_and_model(repo, str(model_path.parent / 'codemap.lock'))
-    if model is None:
-        raise CodemapError(freshness['integrity_error'] or 'missing or incompatible map lock; rebuild the four artifacts')
+    model = live_model(repo, utc_now())
     queries = args.module or []
     if args.changed:
         queries = sorted(set(queries) | set(changed_files(repo, include_untracked=model['inventory']['policy']['inventory'] == 'working-tree')))
-    result = impact(model, queries, depth=args.depth, direction=args.direction, limit=args.limit)
-    result['freshness'] = freshness
-    return result
+    return impact(model, queries, depth=args.depth, direction=args.direction, limit=args.limit)
 
 
 def report_markdown(result: dict[str, Any]) -> str:
     if result.get('kind') == 'possible-static-impact':
-        lines = ['# Possible static impact', '', 'Roots: ' + ', '.join(result['roots']), '']
+        lines = ['# Possible static impact', '', 'Roots: ' + (', '.join(result['roots']) or 'none'), '']
         for route in result['paths']:
             # A callers query walks against the edge. Keep the root first and show the actual dependency.
             path = [f"`{route['path'][0]}`"]
             for node, hop in zip(route['path'][1:], route['hops'], strict=True):
                 arrow = '->' if hop['to'] == node else '<-'
                 path.append(f"{arrow} `{node}`")
-            lines.append('- ' + ' '.join(path))
-            for hop in route['hops']:
-                location = hop['evidence']['locations'][0]
-                lines.append(f"  - {hop['type']}: `{location['path']}:{location['start_line']}`")
-        lines += ['', '## Related tests', ''] + ['- `' + item['path'] + '`' for item in result['tests']]
-        lines += ['', f"Coverage: {result['coverage']['status']}. Truncated: {result['truncated']}."]
+            hop = route['hops'][-1]
+            location = hop['evidence']['locations'][0]
+            lines.append(f"- {' '.join(path)} ({hop['type']}, {location['path']}:{location['start_line']})")
+        lines += ['', '## Related tests', ''] + (['- `' + item['path'] + '`' for item in result['tests']] or ['None found.'])
+        coverage = result['coverage']
+        lines += ['', f"Coverage: {coverage['status']}, {coverage['analyzed_files']} of {coverage['included_files']} files analyzed. Truncated: {result['truncated']}."]
         if result['missing']:
-            lines.append('Not in this generation: ' + ', '.join(result['missing']))
-        freshness = result.get('freshness', {})
-        if freshness.get('stale'):
-            lines.append('Stale map: ' + ', '.join(freshness['reasons']) + '. Check current source.')
-        if freshness.get('omitted_untracked'):
-            lines.append(f"Omitted untracked files: {len(freshness['omitted_untracked'])}.")
+            lines.append('Not analyzed: ' + ', '.join(result['missing']))
+        if coverage['omitted_untracked']:
+            lines.append(f"Omitted untracked files: {len(coverage['omitted_untracked'])}.")
         return '\n'.join(lines) + '\n'
     return '```json\n' + json.dumps(result, indent=2, ensure_ascii=False) + '\n```\n'
 
@@ -236,14 +220,13 @@ def build_parser() -> argparse.ArgumentParser:
     recovery.add_argument('--target', default='docs/codemap')
     validation = command('validate', 'validate integrity and syntax-backed source evidence')
     validation.add_argument('--dir', default='docs/codemap')
-    query = command('impact', 'explain possible transitive impact and related tests')
-    query.add_argument('--json', default='docs/codemap/codemap.json')
+    query = command('impact', 'analyze current source; show dependents and related tests without writing to the repository')
     query.add_argument('--module', action='append')
     query.add_argument('--changed', action='store_true')
-    query.add_argument('--depth', type=int, default=3)
+    query.add_argument('--depth', type=int, default=1)
     query.add_argument('--direction', choices=('callers', 'callees', 'both'), default='callers')
-    query.add_argument('--limit', type=int, default=100)
-    query.add_argument('--format', choices=('json', 'markdown'), default='json')
+    query.add_argument('--limit', type=int, default=40)
+    query.add_argument('--format', choices=('json', 'markdown'), default='markdown')
     comparison = command('diff', 'compare architecture identities, boundaries, and cycles')
     comparison.add_argument('--before', required=True)
     comparison.add_argument('--after', required=True)

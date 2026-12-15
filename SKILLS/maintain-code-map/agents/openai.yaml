@@ -1,4 +1,4 @@
 interface:
   display_name: "Maintain Code Map"
-  short_description: "Source-backed maps, impact paths, and interactive HTML"
-  default_prompt: "Use $maintain-code-map for the requested impact query or map refresh. Report freshness, source evidence and analysis limits."
+  short_description: "Dependents and related tests from current source"
+  default_prompt: "Use $maintain-code-map to list what depends on this module and which tests reference it."
