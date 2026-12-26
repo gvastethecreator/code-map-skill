@@ -28,9 +28,8 @@ REQUIRED = [
     ROOT / "skills.sh.json",
     ROOT / "evals" / "cases.json",
 ]
-MACHINE_LOCAL = re.compile(
-    r"(?i)(?:\b[A-Z]:\\(?:Users|DEV|agents-matrix|skills)\\|X:/Users/)"
-)
+# Match a Windows drive and a directory, including JSON-escaped separators.
+MACHINE_LOCAL = re.compile(r"(?i)[A-Z]:(?:\\+|/(?!/))[^\\/\r\n]+[\\/]")
 FRONTMATTER = re.compile(r"^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)")
 
 
