@@ -4,23 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Maintain Code Map</title>
-  <meta property="og:image" content="https://gvastethecreator.github.io/code-map-skill/og.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:type" content="image/jpeg">
-  <meta property="og:image:alt" content="Maintain Code Map. Hundreds of golden lines spread out from a file called schema.ts to the 432 files that depend on it.">
-  <meta name="twitter:image" content="https://gvastethecreator.github.io/code-map-skill/og.jpg">
-  <meta name="twitter:image:width" content="1200">
-  <meta name="twitter:image:height" content="630">
-  <meta name="twitter:image:type" content="image/jpeg">
-  <meta name="twitter:image:alt" content="Maintain Code Map. Hundreds of golden lines spread out from a file called schema.ts to the 432 files that depend on it.">
-  <meta name="description" content="Ask which files depend on a module and which tests reference it. An Agent Skills package that reads current source and writes nothing in your repository.">
-  <meta property="og:title" content="Maintain Code Map">
-  <meta property="og:description" content="What depends on this module, and which tests reference it? Answered from current source.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://gvastethecreator.github.io/code-map-skill/">
+<script>
+(() => {
+  const root = "/code-map-skill/";
+  const key = "language:" + "/code-map-skill/";
+  let saved;
+  try { saved = localStorage.getItem(key); } catch {}
+  const preferred = saved || (navigator.languages || [navigator.language])
+    .map(tag => tag.split("-")[0].toLowerCase())
+    .find(lang => lang === "en" || lang === "es");
+  const robot = navigator.webdriver || /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|lighthouse|google|yandex/i.test(navigator.userAgent);
+  if (!robot && new URLSearchParams(location.search).get("lang") !== "en" && location.pathname === root && preferred === "es") {
+    location.replace("/code-map-skill/es/" + location.search + location.hash);
+  }
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[data-language]");
+    if (!link) return;
+    const target = new URL(link.href);
+    target.search = location.search;
+    target.hash = location.hash;
+    target.searchParams.delete("lang");
+    try { localStorage.setItem(key, link.dataset.language); }
+    catch { target.searchParams.set("lang", link.dataset.language); }
+    link.href = target.href;
+  });
+})();
+</script>
+<meta name="description" content="Ask which files depend on a module and which tests reference it. An Agent Skills package that reads current source and writes nothing in your repository.">
+<link rel="canonical" href="https://gvastethecreator.github.io/code-map-skill/">
+<link rel="alternate" hreflang="en" href="https://gvastethecreator.github.io/code-map-skill/">
+<link rel="alternate" hreflang="es" href="https://gvastethecreator.github.io/code-map-skill/es/">
+<link rel="alternate" hreflang="x-default" href="https://gvastethecreator.github.io/code-map-skill/">
+<meta property="og:title" content="Maintain Code Map">
+<meta property="og:description" content="What depends on this module, and which tests reference it? Answered from current source.">
+<meta property="og:image" content="https://gvastethecreator.github.io/code-map-skill/og.jpg">
+<meta property="og:image:alt" content="Maintain Code Map. Hundreds of golden lines spread out from a file called schema.ts to the 432 files that depend on it.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:url" content="https://gvastethecreator.github.io/code-map-skill/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Maintain Code Map">
+<meta name="twitter:description" content="Ask which files depend on a module and which tests reference it. An Agent Skills package that reads current source and writes nothing in your repository.">
+<meta name="twitter:image" content="https://gvastethecreator.github.io/code-map-skill/og.jpg">
+<meta name="twitter:image:alt" content="Maintain Code Map. Hundreds of golden lines spread out from a file called schema.ts to the 432 files that depend on it.">
   <meta name="theme-color" content="#111111">
-  <link rel="canonical" href="https://gvastethecreator.github.io/code-map-skill/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <style>
     :root {
@@ -77,9 +108,19 @@
       td:first-child { white-space: normal; }
     }
   </style>
+<style>
+.languages { display:flex; align-items:center; flex:none; font:12px/1 Arial,sans-serif; letter-spacing:normal; }
+.languages a { display:grid; place-items:center; min-width:32px; min-height:44px; font:inherit; color:inherit; opacity:.7; text-decoration:none; }
+.languages a:is([aria-current],:hover,:focus-visible) { opacity:1; text-decoration:underline; text-underline-offset:4px; }
+.languages{justify-content:flex-end}
+</style>
 </head>
 <body>
 <main>
+<div class="languages" role="navigation" aria-label="Language">
+  <a href="/code-map-skill/" data-language="en" lang="en" hreflang="en" aria-current="page">EN</a> /
+  <a href="/code-map-skill/es/" data-language="es" lang="es" hreflang="es">ES</a>
+</div>
   <h1>Maintain Code Map</h1>
   <p class="lede">Before you change a shared module, ask what depends on it and which tests reference it. The answer comes from current source. Nothing is saved in your repository.</p>
   <nav>

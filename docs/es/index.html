@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maintain Code Map</title>
+<script>
+(() => {
+  const root = "/code-map-skill/";
+  const key = "language:" + "/code-map-skill/";
+  let saved;
+  try { saved = localStorage.getItem(key); } catch {}
+  const preferred = saved || (navigator.languages || [navigator.language])
+    .map(tag => tag.split("-")[0].toLowerCase())
+    .find(lang => lang === "en" || lang === "es");
+  const robot = navigator.webdriver || /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|lighthouse|google|yandex/i.test(navigator.userAgent);
+  if (!robot && new URLSearchParams(location.search).get("lang") !== "en" && location.pathname === root && preferred === "es") {
+    location.replace("/code-map-skill/es/" + location.search + location.hash);
+  }
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[data-language]");
+    if (!link) return;
+    const target = new URL(link.href);
+    target.search = location.search;
+    target.hash = location.hash;
+    target.searchParams.delete("lang");
+    try { localStorage.setItem(key, link.dataset.language); }
+    catch { target.searchParams.set("lang", link.dataset.language); }
+    link.href = target.href;
+  });
+})();
+</script>
+<meta name="description" content="Averiguá qué archivos dependen de un módulo y qué pruebas lo usan. Maintain Code Map lee el código actual sin escribir en tu repositorio.">
+<link rel="canonical" href="https://gvastethecreator.github.io/code-map-skill/es/">
+<link rel="alternate" hreflang="en" href="https://gvastethecreator.github.io/code-map-skill/">
+<link rel="alternate" hreflang="es" href="https://gvastethecreator.github.io/code-map-skill/es/">
+<link rel="alternate" hreflang="x-default" href="https://gvastethecreator.github.io/code-map-skill/">
+<meta property="og:title" content="Maintain Code Map">
+<meta property="og:description" content="Averiguá qué archivos dependen de un módulo y qué pruebas lo usan. Maintain Code Map lee el código actual sin escribir en tu repositorio.">
+<meta property="og:image" content="https://gvastethecreator.github.io/code-map-skill/es/og.jpg">
+<meta property="og:image:alt" content="Maintain Code Map y las preguntas que responde sobre dependencias y pruebas.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:url" content="https://gvastethecreator.github.io/code-map-skill/es/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_AR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Maintain Code Map">
+<meta name="twitter:description" content="Averiguá qué archivos dependen de un módulo y qué pruebas lo usan. Maintain Code Map lee el código actual sin escribir en tu repositorio.">
+<meta name="twitter:image" content="https://gvastethecreator.github.io/code-map-skill/es/og.jpg">
+<meta name="twitter:image:alt" content="Maintain Code Map y las preguntas que responde sobre dependencias y pruebas.">
+  <meta name="theme-color" content="#111111">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111;
+      --panel: #181818;
+      --ink: #e8e8e8;
+      --muted: #9a9a9a;
+      --rule: #2e2e2e;
+      --accent: #d9a441;
+      --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.6 system-ui, "Segoe UI", sans-serif;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 56px 20px 48px; }
+    h1 { margin: 0 0 12px; font-size: 2rem; line-height: 1.2; letter-spacing: -.01em; }
+    h2 { margin: 48px 0 12px; font-size: 1.1rem; }
+    p { margin: 0 0 14px; }
+    .lede { font-size: 1.15rem; color: var(--muted); }
+    a { color: var(--ink); text-underline-offset: 3px; }
+    a:hover { color: var(--accent); }
+    code { font-family: var(--mono); font-size: .9em; }
+    td code { white-space: nowrap; }
+    pre {
+      margin: 0 0 14px;
+      padding: 16px;
+      overflow-x: auto;
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      font: 13px/1.6 var(--mono);
+      color: var(--ink);
+      tab-size: 2;
+    }
+    .dim { color: var(--muted); }
+    .hot { color: var(--accent); }
+    ul { margin: 0 0 14px; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    li::marker { color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: .95rem; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid var(--rule); }
+    td:first-child { white-space: nowrap; padding-right: 20px; }
+    th { color: var(--muted); font-weight: 500; border-top: 0; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 20px 0 0; }
+    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .9rem; }
+    @media (max-width: 520px) {
+      main { padding-top: 36px; }
+      h1 { font-size: 1.6rem; }
+      td:first-child { white-space: normal; }
+    }
+  </style>
+<style>
+.languages { display:flex; align-items:center; flex:none; font:12px/1 Arial,sans-serif; letter-spacing:normal; }
+.languages a { display:grid; place-items:center; min-width:32px; min-height:44px; font:inherit; color:inherit; opacity:.7; text-decoration:none; }
+.languages a:is([aria-current],:hover,:focus-visible) { opacity:1; text-decoration:underline; text-underline-offset:4px; }
+.languages{justify-content:flex-end}
+</style>
+</head>
+<body>
+<main>
+<div class="languages" role="navigation" aria-label="Idioma">
+  <a href="/code-map-skill/" data-language="en" lang="en" hreflang="en">EN</a> /
+  <a href="/code-map-skill/es/" data-language="es" lang="es" hreflang="es" aria-current="page">ES</a>
+</div>
+  <h1>Maintain Code Map</h1>
+  <p class="lede">Antes de cambiar un módulo compartido, preguntá qué depende de él y qué pruebas lo usan. La respuesta sale del código actual. No se guarda nada en tu repositorio.</p>
+  <nav>
+    <a href="https://github.com/gvastethecreator/code-map-skill">GitHub</a>
+    <a href="#install">Instalación</a>
+    <a href="#limits">Límites</a>
+  </nav>
+
+  <h2>Qué podés averiguar</h2>
+  <ul>
+    <li>Qué archivos importan o llaman al módulo, directamente o a través de reexportaciones y alias.</li>
+    <li>Qué pruebas hacen referencia al módulo o a alguno de esos archivos.</li>
+    <li>Qué pruebas hacen referencia a los archivos que cambiaste.</li>
+  </ul>
+
+  <h2>Un ejemplo real</h2>
+  <p>Un proyecto de TypeScript con siete archivos. <code>src/index.ts</code> vuelve a exportar el almacén de datos y la API de pagos lo llama a través de ese archivo.</p>
+<pre>$ python &lt;skill-root&gt;/scripts/codemap_tool.py impact --repo . --module src/store.ts
+
+# Possible static impact
+
+Roots: src/store.ts
+
+- `src/store.ts` <span class="hot">&lt;-</span> `src/api/checkout.ts` (calls, src/api/checkout.ts:2)
+- `src/store.ts` <span class="hot">&lt;-</span> `src/index.ts` (imports, src/index.ts:1)
+- `src/store.ts` <span class="hot">&lt;-</span> `src/ui/CartButton.ts` (calls, src/ui/CartButton.ts:2)
+- `src/store.ts` <span class="hot">&lt;-</span> `src/ui/Summary.ts` (imports, src/ui/Summary.ts:1)
+- `src/store.ts` <span class="hot">&lt;-</span> `tests/store.test.ts` (imports, tests/store.test.ts:1)
+
+## Related tests
+
+- `tests/checkout.test.ts`
+- `tests/store.test.ts`
+
+<span class="dim">Coverage: complete, 7 of 7 files analyzed. Truncated: False.</span></pre>
+  <p>Cada referencia incluye el archivo y la línea que la demuestran. <code>tests/checkout.test.ts</code> aparece porque pone a prueba <code>checkout.ts</code>, que llama al almacén de datos.</p>
+  <p>Después de editar, <code>impact --repo . --changed</code> enumera las pruebas que hacen referencia a cada archivo modificado, incluso a los que Git todavía no sigue.</p>
+
+  <h2 id="install">Instalación</h2>
+<pre>npx skills add gvastethecreator/code-map-skill --skill maintain-code-map</pre>
+  <p>Necesitás Python 3.11 o posterior y Git. Instalá una sola vez las versiones indicadas de los analizadores con <code>python -m pip install -r &lt;skill-root&gt;/requirements.txt</code>. En un repositorio grande, la primera consulta tarda entre unos segundos y medio minuto. Las siguientes usan una caché por usuario para volver a analizar solo los archivos que cambiaron.</p>
+
+  <h2>Opciones</h2>
+  <table>
+    <tr><th>Opción</th><th>Efecto</th></tr>
+    <tr><td><code>--module &lt;path&gt;</code></td><td>Archivo o carpeta para consultar. Repetí la opción para incluir varios.</td></tr>
+    <tr><td><code>--changed</code></td><td>Incluí todos los archivos del diff actual de Git.</td></tr>
+    <tr><td><code>--depth</code>, <code>--direction</code></td><td>Seguí más niveles o consultá de qué depende el módulo.</td></tr>
+    <tr><td><code>--limit</code></td><td>Limitá las rutas que se muestran. La lista de pruebas incluye todas las del nivel elegido.</td></tr>
+    <tr><td><code>--scope</code>, <code>--exclude</code>, <code>--inventory</code></td><td>Acotá el análisis.</td></tr>
+    <tr><td><code>--format json</code></td><td>Agregá detalles sobre cada salto y el alcance del análisis.</td></tr>
+  </table>
+
+  <h2 id="limits">Límites</h2>
+  <ul>
+    <li>El análisis es estático. Una lista vacía no alcanza para descartar código en uso. Las importaciones dinámicas, los registros de cadenas y la configuración quedan fuera del análisis.</li>
+    <li>Una prueba relacionada indica una referencia. No garantiza cobertura ni que la prueba pase.</li>
+    <li>Admite JavaScript, TypeScript, Python, Go, Rust y C#. Deja sin resolver los métodos de objetos, las llamadas dinámicas, las que pasan por traits e interfaces y las macros. <code>Coverage: partial</code> te avisa cuando pasa eso.</li>
+    <li>Para buscar una cadena literal, <code>rg</code> es más rápido.</li>
+  </ul>
+
+  <footer>
+    Licencia MIT. <a href="https://github.com/gvastethecreator/code-map-skill">Código y reportes de problemas en GitHub</a>.
+  </footer>
+</main>
+</body>
+</html>
