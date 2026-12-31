@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Breaking:** the skill is now `code-map`, and it runs only when someone asks for it.
+- `view` writes one offline HTML picture chosen from what the project is: requests, a game frame, Rust threads, packages, public names or a skill pack. Each one follows, breaks and grows.
+- `map` prints a one-page map for agents. `trace` follows a route, table, file or game screen in both directions.
+- Rust crates of one workspace now resolve imports of each other, so `impact` crosses crates.
+
 - **Breaking:** the skill is now a live impact query only. Saved maps and the HTML view are removed, with no replacement: `status`, `build`, `publish`, `recover`, `validate`, `markdown`, `render`, `lock` and `diff`, `generate_drive_maps.py`, `verify_codemap_browser.cjs`, the HTML template, the examples gallery and `docs/codemap/config.json` support are gone. Existing `docs/codemap/` folders are ignored and can be deleted.
 - `impact` takes `--scope`, `--exclude` and `--inventory` directly, replacing the scope settings that lived in `config.json`.
 - `--limit` caps only the listed paths. Related tests, entrypoints and flows now cover everything within depth, so a large `--changed` diff no longer loses tests when the path list is truncated.

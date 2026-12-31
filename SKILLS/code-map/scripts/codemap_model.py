@@ -13,7 +13,7 @@ from codemap_analysis import Parsed
 
 def is_test(path: str) -> bool:
     pure = PurePosixPath(path)
-    return bool(set(pure.parts) & {"test", "tests", "spec", "specs", "__tests__"}) or pure.stem.startswith("test_") or pure.stem.endswith((".test", ".spec", "_test"))
+    return bool(set(pure.parts) & {"test", "tests", "spec", "specs", "__tests__", "__fixtures__", "test-fixtures", "e2e"}) or pure.stem.startswith("test_") or pure.stem.endswith((".test", ".spec", "_test"))
 
 
 def edge_key(edge: dict[str, Any]) -> tuple[str, str, str, bool]:

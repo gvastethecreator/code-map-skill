@@ -3,11 +3,9 @@
   "notGrouped": "bottom",
   "groupings": [
     {
-      "title": "Code impact",
-      "description": "Dependents and related tests from current source.",
-      "skills": [
-        "maintain-code-map"
-      ]
+      "title": "Code map",
+      "description": "An animated picture of a repository, and a map agents can use.",
+      "skills": ["code-map"]
     }
   ]
 }

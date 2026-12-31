@@ -1,19 +1,17 @@
 # Starter prompts
 
-Use `$maintain-code-map` before changing a shared module or to pick tests for a diff.
-
 ```text
-Before changing the auth module, list what depends on it and which tests reference it.
+Make a code map of this repo.
 ```
 
 ```text
-Which tests reference the files I changed? Do not run them yet.
+Show me what happens from the retry button to the database.
 ```
 
 ```text
-Can I move this helper? Show its callers two levels deep, including re-exports.
+What breaks if I change src/store.ts, and which tests reference it?
 ```
 
 ```text
-impact shows no callers for this file. Check dynamic imports and configuration before I delete it.
+Write a one-page map of this repo that my agents can use.
 ```

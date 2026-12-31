@@ -14,6 +14,9 @@ import codemap_live as live
 import codemap_tool as tool
 from codemap_inventory import policy
 from codemap_model import impact
+from codemap_project import describe
+from codemap_trace import trace
+from codemap_view import page
 GIT_ENV = {f'GIT_{role}_{field}': value for role in ('AUTHOR','COMMITTER') for field,value in [('NAME','codemap-test'),('EMAIL','codemap-test@example.com')]}
 def run(command, cwd):
     result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, encoding='utf-8', env={**os.environ, **GIT_ENV})
@@ -24,7 +27,7 @@ def init_repo(root, files):
     for relative, content in files.items():
         path = root / relative; path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding='utf-8')
-    run(['git','init'], root); run(['git','add','-A'], root); run(['git','commit','-m','seed'], root)
+    run(['git','init'], root); run(['git','add','-A'], root); run(['git','-c','commit.gpgsign=false','commit','-m','seed'], root)
     return root
 _CACHE = tempfile.TemporaryDirectory()
 _PATCH = patch.object(live, 'cache_directory', return_value=Path(_CACHE.name))
@@ -34,6 +37,83 @@ def generate_model(repo, **options): return live.live_model(repo, policy(repo, *
 def call_symbols(model): return {(e['to'], l['target_symbol']) for e in model['edges'] if e['type']=='calls' for l in e['evidence']['locations']}
 def links(model, kind='imports'): return {(e['from'], e['to']) for e in model['edges'] if e['type']==kind}
 class CodemapToolTests(unittest.TestCase):
+    def test_request_is_followed_both_ways_through_a_handed_in_function(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {
+                'ui/Panel.tsx':'import {retryJob} from "./api";\nexport function Panel() { return <button onClick={() => retryJob("1")} />; }\n',
+                'ui/api.ts':'export function retryJob(id: string) { return fetch(`/api/jobs/${id}/retry`, {method: "POST"}); }\n',
+                'server/routes.ts':'import {Hono} from "hono";\nexport function jobRoutes({requeueJob}: any) {\n  const app = new Hono();\n  app.post("/api/jobs/:id/retry", (c) => {\n    return c.json(requeueJob(c.req.param("id")));\n  });\n  return app;\n}\n',
+                'server/app.ts':'import * as store from "./db";\nimport {jobRoutes} from "./routes";\nexport const app = jobRoutes({requeueJob: (id: string) => store.requeueJob(id)});\n',
+                'server/db.ts':'const schema = `CREATE TABLE jobs (id TEXT)`;\nexport function requeueJob(id: string) { return db.run(`UPDATE jobs SET id = ?`, id); }\n'})
+            found=describe(live.live_analysis(repo, policy(repo)))
+            down, up = trace(found,'POST /api/jobs/:id/retry'), trace(found,'jobs')
+            for place in ('ui/Panel.tsx','server/db.ts:2 requeueJob','writes jobs'): self.assertIn(place, down)
+            self.assertIn('Requests that can write it: 1', up); self.assertIn('ui/Panel.tsx', up)
+            kind, html = page(found, None)
+            self.assertEqual(kind,'requests'); self.assertNotIn('{{', html.split('<script id="data"')[0])
+    def test_frame_lists_calls_in_order_for_each_screen(self):
+        systems=['input','physics','camera','sound','world','hud']
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'index.html':'<script type="module" src="/main.ts"></script>',
+                **{f'{name}.ts':f'export function step{name.title()}() {{}}\n' for name in systems},
+                'main.ts':''.join(f'import {{step{name.title()}}} from "./{name}";\n' for name in systems)+'type Screen = "menu" | "race" | "results";\nlet screen: Screen = "menu";\nfunction go(next: Screen) { screen = next; }\nfunction tick() {\n  stepInput();\n  if (screen === "race") { stepPhysics(); stepCamera(); }\n  if (screen === "menu" || screen === "results") stepSound();\n  stepWorld(); stepHud();\n  requestAnimationFrame(tick);\n}\nrequestAnimationFrame(tick);\n'})
+            game=describe(live.live_analysis(repo, policy(repo)))['game']
+            order=lambda name: [step['file'][:-3] for step in game['steps'] if name in step['screens']]
+            self.assertEqual(order('race'),['input','physics','camera','world','hud'])
+            self.assertEqual(order('menu'),['input','sound','world','hud'])
+    def test_rust_messages_go_from_the_sender_to_the_thread_that_matches_them(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'Cargo.toml':'[package]\nname = "app"\n',
+                'src/main.rs':'mod desk;\nfn main() { let d = desk::Desk::new(); d.save(); }\n',
+                'src/store.rs':'pub fn write() {}\n',
+                'src/desk.rs':'use std::sync::mpsc::{channel, Receiver, Sender};\nuse std::thread;\nuse crate::store;\nenum Ask { Save, Close }\nenum Answer { Saved }\npub struct Desk { asks: Sender<Ask>, answers: Receiver<Answer> }\nimpl Desk {\n    pub fn new() -> Self {\n        let (asks, waiting) = channel();\n        let (done, answers) = channel();\n        thread::spawn(move || work(&waiting, &done));\n        thread::spawn(|| store::write());\n        Self { asks, answers }\n    }\n    pub fn save(&self) { let _ = self.asks.send(Ask::Save); }\n    pub fn take(&self) { while let Ok(answer) = self.answers.try_recv() { match answer { Answer::Saved => {} } } }\n}\nfn work(waiting: &Receiver<Ask>, done: &Sender<Answer>) {\n    while let Ok(ask) = waiting.recv() {\n        match ask { Ask::Save => { store::write(); let _ = done.send(Answer::Saved); } Ask::Close => return }\n    }\n}\n#[cfg(test)]\nmod tests { fn t() { std::thread::spawn(|| {}); } }\n'})
+            found=describe(live.live_analysis(repo, policy(repo)))
+            talks={talk['label']:(talk['from'], talk['to']) for talk in found['threads']['talks']}
+            lanes=found['threads']['lanes']
+            self.assertEqual(len(lanes), 2)
+            self.assertEqual(talks, {'Ask::Save':(-1,0), 'Answer::Saved':(0,-1)})
+            self.assertIn(('src/store.rs','write'), lanes[0]['runs']); self.assertTrue(lanes[0]['waits']); self.assertFalse(lanes[1]['waits'])
+            self.assertEqual(page(found, None)[0], 'threads')
+    def test_packages_are_ordered_by_what_they_need(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'package.json':'{"name":"@x/root","private":true,"workspaces":["packages/*"]}',
+                **{f'packages/{name}/package.json':f'{{"name":"@x/{name}","exports":"./src/index.ts","dependencies":{{"@x/{needs}":"*"}}}}' for name, needs in (('core','none'),('kit','core'),('app','none'))},
+                'packages/core/src/index.ts':'export const one = 1;\n',
+                'packages/kit/src/index.ts':'import {one} from "@x/core";\nexport const two = one + 1;\n',
+                'packages/app/src/index.ts':'import {two} from "@x/kit";\nexport const three = two + 1;\n'})
+            found=describe(live.live_analysis(repo, policy(repo)))
+            self.assertEqual({m['name']:m['layer'] for m in found['packages']['members']}, {'core':0,'kit':1,'app':2})
+            self.assertEqual(found['packages']['hidden'], {('packages/app','packages/kit')})
+            self.assertEqual(page(found, None)[0], 'packages')
+    def test_public_names_reach_the_file_that_defines_them_behind_a_built_entry(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'package.json':'{"name":"kit","exports":{".":{"import":"./dist/index.mjs"},"./shapes/*":"./src/shapes/*.ts"}}',
+                'src/index.ts':'export {draw as paint} from "./draw";\nexport * from "./color";\nexport const VERSION = 1;\n',
+                'src/draw.ts':'import {mix} from "./color";\nimport three from "three";\nexport function draw() { return mix(three); }\n',
+                'src/color.ts':'export const mix = (a: any) => a;\nexport const hue = 1;\n',
+                'src/shapes/box.ts':'export const box = 1;\n'})
+            found=describe(live.live_analysis(repo, policy(repo)))
+            names={item['name']:(item['file'], item['doors']) for item in found['surface']['names']}
+            self.assertEqual(names['paint'], ('src/draw.ts',['.'])); self.assertEqual(names['hue'], ('src/color.ts',['.'])); self.assertEqual(names['box'], ('src/shapes/box.ts',['./shapes/box']))
+            self.assertEqual(found['surface']['outside']['src/draw.ts'], {'three'})
+            self.assertEqual(page(found, None)[0], 'surface')
+    def test_skill_pack_separates_what_is_read_run_and_never_named(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {
+                'skills/paint/SKILL.md':'---\nname: paint\ndescription: Paint things.\n---\n\nRead [colors](references/colors.md) and run `scripts/mix.py`. Then use `frame-it`.\n',
+                'skills/paint/references/colors.md':'See `deep.md`.\n', 'skills/paint/references/deep.md':'Deep.\n', 'skills/paint/references/old.md':'Nobody names this.\n',
+                'skills/paint/scripts/mix.py':'print(1)\n',
+                'skills/frame-it/SKILL.md':'---\nname: frame-it\ndescription: Frame.\n---\n\nFrame.\n'})
+            found=describe(live.live_analysis(repo, policy(repo)))
+            paint=next(item for item in found['skills']['skills'] if item['name']=='paint'); home='skills/paint/'
+            self.assertEqual(paint['read'], [home+'references/colors.md', home+'references/deep.md']); self.assertEqual(paint['run'], [home+'scripts/mix.py']); self.assertEqual(paint['lost'], [home+'references/old.md'])
+            self.assertEqual(found['skills']['mentions'][home+'SKILL.md']['skills/frame-it/SKILL.md'], 6)
+            self.assertEqual(page(found, None)[0], 'skills')
+    def test_crates_of_one_workspace_import_each_other(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {'crates/core/Cargo.toml':'[package]\nname = "my-core"\n','crates/core/src/lib.rs':'pub mod engine;\n','crates/core/src/engine.rs':'pub fn run() {}\n',
+                'crates/app/Cargo.toml':'[package]\nname = "app"\n','crates/app/src/main.rs':'use my_core::engine::run;\nfn main() { run(); }\n'})
+            self.assertIn(('crates/app/src/main.rs','crates/core/src/engine.rs'), links(generate_model(repo)))
     def test_comments_strings_shadowing_and_types_do_not_create_runtime_calls(self):
         with tempfile.TemporaryDirectory() as raw:
             repo=init_repo(Path(raw), {

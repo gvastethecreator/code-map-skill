@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 import os
 from pathlib import Path
 import pickle
@@ -16,21 +18,47 @@ if _SCRIPTS not in sys.path:
 
 from codemap_common import CodemapError
 from codemap_inventory import analyzer_signature, digest, scan
-from codemap_analysis import analyze, parse_file
+from codemap_analysis import Parsed, analyze, parse_file
 from codemap_model import build_model
 
 
 CACHE_DAYS = 30
+# Below this, starting processes costs more than it saves.
+PARALLEL_FILES = 80
+
+
+@dataclass
+class Analysis:
+    repo: Path
+    scanned: Any
+    parsed: dict[str, Parsed]
+    relations: list[dict[str, Any]]
+    lookup: Any
+    model: dict[str, Any]
 
 
 def cache_directory() -> Path:
     """Per-user, never inside a repository: the cache is a pickle and must not come from a checkout."""
     base = os.environ.get('LOCALAPPDATA') if os.name == 'nt' else os.environ.get('XDG_CACHE_HOME')
-    return (Path(base) if base else Path.home() / '.cache') / 'maintain-code-map'
+    return (Path(base) if base else Path.home() / '.cache') / 'code-map'
 
 
 def live_model(repo: Path, settings: dict[str, Any]) -> dict[str, Any]:
-    """Model the current source for a query. Parse only changed files."""
+    return live_analysis(repo, settings).model
+
+
+def parse_all(pending: dict[str, bytes]) -> dict[str, Parsed]:
+    if len(pending) < PARALLEL_FILES:
+        return {path: parse_file(path, raw) for path, raw in pending.items()}
+    # Largest first: one long file must not start last.
+    order = sorted(pending, key=lambda path: -len(pending[path]))
+    workers = max(2, min(6, (os.cpu_count() or 4) // 2))
+    with ProcessPoolExecutor(workers) as pool:
+        return dict(zip(order, pool.map(parse_file, order, [pending[path] for path in order], chunksize=4)))
+
+
+def live_analysis(repo: Path, settings: dict[str, Any]) -> Analysis:
+    """Analyze the current source. Parse only changed files."""
     scanned = scan(repo, settings)
     cache_path = cache_directory() / (digest(str(repo)) + '.pickle')
     signature = analyzer_signature()
@@ -40,7 +68,8 @@ def live_model(repo: Path, settings: dict[str, Any]) -> dict[str, Any]:
         saved_signature, cached = None, {}
     if saved_signature != signature:
         cached = {}
-    parsed = {}
+    parsed: dict[str, Parsed] = {}
+    pending: dict[str, bytes] = {}
     for item in scanned.files:
         if item['state'] != 'present':
             continue
@@ -54,13 +83,15 @@ def live_model(repo: Path, settings: dict[str, Any]) -> dict[str, Any]:
         except OSError:  # Another process removed the file after the scan.
             item.update(state='missing', digest=None, size=0)
             continue
-        parsed[path] = parse_file(path, raw)
+        pending[path] = raw
+    parsed.update(parse_all(pending))
     if not parsed:
         raise CodemapError('no readable source or document inventory in the selected scope')
     if any(cached.get(path) is not value for path, value in parsed.items()) or cached.keys() != parsed.keys():
         save_cache(cache_path, (signature, parsed))
-    relations, gaps, triggers = analyze(parsed)
-    return build_model(scanned, parsed, relations, gaps, triggers)
+    relations, gaps, triggers, lookup = analyze(parsed)
+    model = build_model(scanned, parsed, relations, gaps, triggers)
+    return Analysis(repo, scanned, parsed, relations, lookup, model)
 
 
 def save_cache(path: Path, value: Any) -> None:

@@ -11,7 +11,7 @@ from typing import Any
 
 from codemap_common import CodemapError, is_analysis_path, TEXT_EXTENSIONS
 
-ANALYZER_VERSION = "syntax-1"
+ANALYZER_VERSION = "syntax-3"
 DEFAULT_EXCLUDES = (
     ".agents", ".cache", ".git", ".hg", ".next", ".nuxt", ".obsidian",
     ".scratch", ".svn", ".turbo", ".venv", ".vscode", "__pycache__",
@@ -77,7 +77,7 @@ def policy(repo: Path, scopes: list[str] | None = None, exclusions: list[str] | 
 def analyzer_signature() -> dict[str, Any]:
     """Identify the code and parser pins that decide what a parsed file contains."""
     root = Path(__file__).resolve().parent
-    files = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in ("codemap_analysis.py", "codemap_common.py")}
+    files = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in ("codemap_analysis.py", "codemap_common.py", "codemap_facts.py")}
     files["requirements.txt"] = hashlib.sha256((root.parent / "requirements.txt").read_bytes()).hexdigest()
     return {"version": ANALYZER_VERSION, "digest": digest(files)}
 

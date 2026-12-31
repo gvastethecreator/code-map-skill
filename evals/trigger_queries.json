@@ -20,8 +20,20 @@
     "should_trigger": true
   },
   {
+    "query": "How does this repo fit together? Show me something I can explore.",
+    "should_trigger": true
+  },
+  {
+    "query": "What happens from the retry button to the database?",
+    "should_trigger": true
+  },
+  {
+    "query": "Which threads does this program run and what do they say to each other?",
+    "should_trigger": true
+  },
+  {
     "query": "Create an HTML code map of the repository.",
-    "should_trigger": false
+    "should_trigger": true
   },
   {
     "query": "Refresh docs/codemap after changing module boundaries.",

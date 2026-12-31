@@ -9,18 +9,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "SKILLS" / "maintain-code-map"
+SKILL = ROOT / "SKILLS" / "code-map"
 REQUIRED = [
     SKILL / "SKILL.md",
     SKILL / "requirements.txt",
     SKILL / "agents" / "openai.yaml",
-    SKILL / "scripts" / "codemap_analysis.py",
-    SKILL / "scripts" / "codemap_common.py",
-    SKILL / "scripts" / "codemap_inventory.py",
-    SKILL / "scripts" / "codemap_live.py",
-    SKILL / "scripts" / "codemap_model.py",
     SKILL / "scripts" / "codemap_tool.py",
     SKILL / "scripts" / "test_codemap_tool.py",
+    SKILL / "views" / "shell.html",
+    SKILL / "views" / "engine.js",
+    SKILL / "views" / "archivo.woff2",
+    SKILL / "views" / "archivo-LICENSE.txt",
     ROOT / "LICENSE",
     ROOT / "README.md",
     ROOT / "CONTRIBUTING.md",
@@ -29,7 +28,7 @@ REQUIRED = [
     ROOT / "evals" / "cases.json",
 ]
 # Match a Windows drive and a directory, including JSON-escaped separators.
-MACHINE_LOCAL = re.compile(r"(?i)[A-Z]:(?:\\+|/(?!/))[^\\/\r\n]+[\\/]")
+MACHINE_LOCAL = re.compile(r"(?i)(?<![A-Z])[A-Z]:(?:\\+|/(?!/))[^\\/\r\n]+[\\/]")
 FRONTMATTER = re.compile(r"^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)")
 
 
@@ -55,10 +54,17 @@ def main() -> int:
     for field in ("name", "description", "license"):
         if field not in fields:
             fail(f"SKILL.md frontmatter missing {field}")
-    if "name: maintain-code-map" not in match.group(1):
-        fail("SKILL.md name must be maintain-code-map")
+    if "name: code-map" not in match.group(1):
+        fail("SKILL.md name must be code-map")
     if "license: MIT" not in match.group(1):
         fail("SKILL.md license must be MIT")
+
+    # Every picture the tool offers needs its drawing.
+    view = (SKILL / "scripts" / "codemap_view.py").read_text(encoding="utf-8")
+    kinds = re.findall(r'"(\w+)": "', view[view.index("KINDS = {"):view.index("}", view.index("KINDS = {"))])
+    for kind in kinds:
+        if not (SKILL / "views" / f"{kind}.js").is_file():
+            fail(f"picture without a drawing: {kind}")
 
     cases = json.loads((ROOT / "evals" / "cases.json").read_text(encoding="utf-8"))
     if cases.get("version") != 1 or not cases.get("cases"):
@@ -67,8 +73,8 @@ def main() -> int:
     for path in SKILL.rglob("*"):
         if not path.is_file() or path.suffix in {".pyc"}:
             continue
-        if path.name.endswith(".woff2"):
-            fail(f"unexpected binary font {path.relative_to(ROOT)}")
+        if path.suffix == ".woff2":
+            continue
         sample = path.read_text(encoding="utf-8", errors="ignore")
         if MACHINE_LOCAL.search(sample):
             fail(f"machine-local path in {path.relative_to(ROOT)}")

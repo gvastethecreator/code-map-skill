@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Map"
+  short_description: "An animated picture of a repo, and a map for agents"
+  default_prompt: "Use $code-map to map this repository."

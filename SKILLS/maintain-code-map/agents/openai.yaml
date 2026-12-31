@@ -1,4 +1,0 @@
-interface:
-  display_name: "Maintain Code Map"
-  short_description: "Dependents and related tests from current source"
-  default_prompt: "Use $maintain-code-map to list what depends on this module and which tests reference it."

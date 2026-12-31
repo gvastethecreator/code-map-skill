@@ -17,6 +17,7 @@ from typing import Any, Iterator
 import xml.etree.ElementTree as ET
 
 from codemap_common import CodemapError, is_skill_doc
+import codemap_facts
 
 JS_EXTENSIONS = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
 TREE_LANGUAGES = {".ts": "typescript", ".tsx": "tsx", ".mts": "typescript", ".cts": "typescript", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".cs": "c_sharp", ".go": "go", ".rs": "rust"}
@@ -44,6 +45,7 @@ class Parsed:
     global_usings: list[str] = field(default_factory=list)
     enums: set[str] = field(default_factory=set)
     type_refs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    facts: dict[str, Any] = field(default_factory=dict)
     status: str = "analyzed"
     digest: str = field(init=False, default="")
 
@@ -147,6 +149,7 @@ def parser_for(language: str) -> Any:
 def parse_javascript(parsed: Parsed, root: Any) -> None:
     raw = parsed.raw
     nodes = list(tree_nodes(root))
+    parsed.facts = codemap_facts.javascript(nodes, raw)
     for node in nodes:
         name = node.child_by_field_name("name")
         if name and node.type in {"function_declaration", "generator_function_declaration", "class_declaration", "variable_declarator", "interface_declaration", "type_alias_declaration", "enum_declaration"} and top_level(node):
@@ -411,6 +414,8 @@ def go_scope_types(function: Any, raw: bytes) -> dict[str, str]:
 def parse_other_tree(parsed: Parsed, root: Any, language: str) -> None:
     raw = parsed.raw
     nodes = list(tree_nodes(root))
+    if language == "rust":
+        parsed.facts = codemap_facts.rust(nodes, raw)
     for node in nodes:
         name = node.child_by_field_name("name")
         if name and node.type in {"function_declaration", "function_item", "class_declaration", "struct_item", "enum_item", "method_declaration", "interface_declaration"}:
@@ -736,6 +741,12 @@ class Resolver:
         self.memo: dict[tuple[str, str, str, str], tuple[list[str], str | None]] = {}
         self.tsconfigs = sorted(p for p in self.files if PurePosixPath(p).name in {"tsconfig.json", "jsconfig.json"})
         self.cargo_dirs = [posixpath.dirname(p) for p in self.files if PurePosixPath(p).name == "Cargo.toml"]
+        # `use other_crate::x` stays inside the repository when a manifest here declares that crate.
+        self.crates: dict[str, str] = {}
+        for path in self.files:
+            if PurePosixPath(path).name == "Cargo.toml":
+                for section, name in re.findall(r'(?ms)^\[(package|lib)\][^\[]*?^name\s*=\s*"([^"]+)"', parsed[path].raw.decode("utf-8", errors="replace")):
+                    self.crates[name.replace("-", "_")] = posixpath.join(posixpath.dirname(path), "src")
         self.gomods: dict[str, str | None] = {}
         self.by_dir: dict[str, list[str]] = defaultdict(list)
         for path in sorted(self.files):
@@ -866,6 +877,12 @@ class Resolver:
                 target = self.rust_module_file(posixpath.join(module, *parts[:count]), crate_root)
                 if target:
                     return [target], None
+            if parts[0] in self.crates and self.crates[parts[0]] != crate_root:
+                root = self.crates[parts[0]]
+                for count in range(len(parts), 0, -1):
+                    target = self.rust_module_file(posixpath.join(root, *parts[1:count]), root)
+                    if target:
+                        return [target], None
             return ["external:rust:" + parts[0]], None
         if suffix == ".cs":
             # A using directive only opens a namespace; type references create the edges.
@@ -946,7 +963,7 @@ class Resolver:
         return [path for path in self.by_dir.get(posixpath.dirname(source), []) if path.endswith(".go") and self.parsed[path].package == package and (test or not path.endswith("_test.go"))]
 
 
-def analyze(parsed: dict[str, Parsed]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+def analyze(parsed: dict[str, Parsed]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], Any]:
     resolver = Resolver(parsed)
     relations: list[dict[str, Any]] = []
     unresolved: list[dict[str, Any]] = []
@@ -1121,4 +1138,15 @@ def analyze(parsed: dict[str, Parsed]) -> tuple[list[dict[str, Any]], list[dict[
                 unresolved.append({"path": path, "line": trigger["location"]["start_line"], "reference": trigger["handler"], "reason": "trigger-handler-not-resolved"})
                 continue
             triggers.append({**trigger, "path": path, "handler_path": target, "handler_symbol": symbol})
-    return relations, sorted(unresolved, key=lambda item: (item["path"], item["line"], item["reason"])), triggers
+
+    def lookup(path: str, name: str, member: str = "") -> tuple[str, str] | None:
+        """Defining file and symbol behind an imported name, or `member` of an imported namespace."""
+        binding = resolved_bindings.get((path, name))
+        if not binding or len(binding[0]) != 1 or binding[0][0].startswith("external:"):
+            return None
+        target, imported = binding[0][0], binding[1]
+        if imported == "*":
+            return bound(target, member) if member else (target, "*")
+        return bound(target, imported)
+
+    return relations, sorted(unresolved, key=lambda item: (item["path"], item["line"], item["reason"])), triggers, lookup
