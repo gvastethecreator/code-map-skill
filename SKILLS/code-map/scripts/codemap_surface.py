@@ -42,6 +42,48 @@ def source_of(target: str, home: str, present: set[str]) -> list[str]:
     return []
 
 
+def outside(raw: bytes, at: int, stops: tuple[bytes, ...]) -> int:
+    """Where the first of `stops` stands outside every bracket, or -1."""
+    depth = 0
+    for spot in range(at, min(len(raw), at + 4000)):
+        if not depth and raw.startswith(stops, spot):
+            return spot
+        if raw[spot] in b"([{<":
+            depth += 1
+        elif raw[spot] in b")]}" or raw[spot] == 62 and raw[spot - 1] != 61:  # the > of => closes nothing
+            depth -= 1
+    return -1
+
+
+def nature(path: str, raw: bytes, symbol: str, shown: str) -> str:
+    """What a public name is, read at the declaration itself: function, component, hook, class, type, value, or empty."""
+    name = rb"(?:default\b)" if symbol == "default" else re.escape(symbol.encode()) + rb"\b"
+    if path.endswith(".rs"):
+        found = re.search(rb"(?m)^\s*pub (?:async |unsafe |const |extern \"C\" )*(fn|struct|enum|trait|type|const|static|mod) " + name, raw)
+        return {b"fn": "function", b"const": "value", b"static": "value", b"mod": ""}.get(found[1], "type") if found else ""
+    if path.endswith(".py"):
+        found = re.search(rb"(?m)^(?:async )?(def|class) " + name, raw)
+        return ("function" if found[1] == b"def" else "class") if found else "value"
+    found = re.search(rb"(?m)^[ \t]*(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(interface|type|enum|class|function\s*\*?|const|let|var)\s+" + name, raw) if symbol != "default" else re.search(rb"(?m)^export\s+default\s+(?:async\s+)?(class|function|\()", raw)
+    if not found:
+        return ""
+    word = found[1].split()[0].rstrip(b"*")
+    if word in {b"interface", b"type", b"enum", b"class"}:
+        return "class" if word == b"class" else "type"
+    wrapped = None
+    if word in {b"const", b"let", b"var"}:
+        start = outside(raw, found.end(), (b"=", b";"))
+        value = raw[start + 1:start + 4000].lstrip() if raw.startswith(b"=", start) else b""
+        wrapped = re.match(rb"(?:React\.)?(?:forwardRef|memo|lazy|observer)\b|styled\b", value)
+        opened = re.match(rb"(?:async\s*)?(?=[<(])", value)
+        arrow = opened and value.startswith(b"=>", outside(value, opened.end(), (b"=>", b";", b"\n\n", b"\nexport", b"\nconst")))
+        if not (wrapped or arrow or raw.startswith(b"=>", start) or re.match(rb"(?:async\s+)?(?:function\b|[\w$]+\s*=>)", value)):
+            return "value"
+    if re.match(r"use[A-Z]", shown):
+        return "hook"
+    return "component" if wrapped or shown[:1].isupper() and path.endswith((".tsx", ".jsx")) else "function"
+
+
 def surface(analysis: Analysis, uses: dict[tuple[str, str], bool]) -> dict[str, Any] | None:
     parsed = analysis.parsed
     present = {path for path in parsed if not is_test(path)}
@@ -123,7 +165,7 @@ def surface(analysis: Analysis, uses: dict[tuple[str, str], bool]) -> dict[str, 
                     result[name] = inner or (target, item.bindings[local][1])
             else:
                 result[name] = (path, local)
-        for name, (specifier, imported) in item.reexports.items():
+        for name, (specifier, imported) in (item.type_reexports | item.reexports).items():
             target = step(path, specifier)
             if target:
                 result[name] = names(target, seen).get(imported) or (target, imported)
@@ -138,7 +180,7 @@ def surface(analysis: Analysis, uses: dict[tuple[str, str], bool]) -> dict[str, 
             if key in offered:
                 offered[key]["doors"].append(door)
             else:
-                offered[key] = {"name": shown, "doors": [door], "file": file, "line": where.get("start_line", 1), "door": path}
+                offered[key] = {"name": shown, "doors": [door], "file": file, "line": where.get("start_line", 1), "door": path, "kind": nature(file, parsed[file].raw, symbol, shown)}
     public = list(offered.values())
     if len(public) < 4:
         return None

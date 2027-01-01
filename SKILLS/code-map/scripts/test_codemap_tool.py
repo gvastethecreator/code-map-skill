@@ -51,6 +51,35 @@ class CodemapToolTests(unittest.TestCase):
             self.assertIn('Requests that can write it: 1', up); self.assertIn('ui/Panel.tsx', up)
             kind, html = page(found, None)
             self.assertEqual(kind,'requests'); self.assertNotIn('{{', html.split('<script id="data"')[0])
+    def test_lights_and_knots_count_only_what_loads(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {
+                'src/a.ts':'import {b} from "./b";\nexport const a = () => b;\n','src/b.ts':'import {c} from "./c";\nexport const b = () => c;\n','src/c.ts':'\nimport {a} from "./a";\nexport const c = () => a;\n',
+                'src/late.ts':'import {open} from "./shell";\nexport const late = () => open;\n','src/shell.ts':'export const open = () => import("./late");\n',
+                'src/shape.ts':'export type Shape = 1;\n','src/alone.ts':'export const alone = 1;\n',
+                'test/help.ts':'import {b} from "../src/b";\nexport const help = b;\n','test/a.test.ts':'import {help} from "./help";\nimport type {Shape} from "../src/shape";\nhelp();\n',
+                'crate/Cargo.toml':'[package]\nname = "crate"\n','crate/src/lib.rs':'mod part;\nmod tests;\n','crate/src/part.rs':'use crate::Thing;\n#[test]\nfn works() {}\n','crate/src/tests.rs':'use super::*;\n'})
+            found=describe(live.live_analysis(repo, policy(repo)))
+            light=found['lamps']
+            self.assertEqual(light['tests']['test/a.test.ts'], ['src/b.ts']); self.assertNotIn('test/help.ts', light['tests']); self.assertEqual(light['own'], {'crate/src/part.rs'})
+            self.assertLessEqual({'src/a.ts','src/b.ts','src/c.ts','crate/src/part.rs'}, light['lit']); self.assertFalse({'src/alone.ts','src/shape.ts'} & light['lit'])
+            # A lazy import and a Rust module declaration tie nothing.
+            self.assertEqual([knot['files'] for knot in found['knots']], [['src/a.ts','src/b.ts','src/c.ts']])
+            knot=found['knots'][0]
+            self.assertEqual((len(knot['cuts']), knot['left'], sorted(knot['level'].values())), (1, 0, [0, 1, 2]))
+            self.assertIn('"kind":"knots"', page(found, 'knots')[1])
+    def test_history_gives_pairs_and_layers(self):
+        with tempfile.TemporaryDirectory() as raw:
+            repo=init_repo(Path(raw), {**{f'src/p{i}.ts':f'export const p{i} = 0;\n' for i in range(3)}, **{f'src/q{i}.ts':f'export const q{i} = 0;\n' for i in range(3)}, 'src/still.ts':'export const still = 0;\n'})
+            for turn in range(1, 7):
+                for name in ('p', 'q'):
+                    for i in range(3 if turn < 6 else 1): (repo/f'src/{name}{i}.ts').write_text(f'export const {name}{i} = {turn};\n', encoding='utf-8')
+                subprocess.run(['git','-c','commit.gpgsign=false','commit','-qam',f'turn {turn}'], cwd=repo, check=True, env={**os.environ, **GIT_ENV, 'GIT_AUTHOR_DATE':f'{1700000000 + turn * 86400} +0000'})
+            found=describe(live.live_analysis(repo, policy(repo)))
+            touches=found['history']['touches']
+            self.assertEqual((len(touches['src/still.ts']), len(touches['src/p0.ts']), len(touches['src/p1.ts'])), (1, 7, 6))
+            kind, html = page(found, 'strings')
+            self.assertEqual(kind, 'strings'); self.assertNotIn('{{', html.split('<script id="data"')[0])
     def test_frame_lists_calls_in_order_for_each_screen(self):
         systems=['input','physics','camera','sound','world','hud']
         with tempfile.TemporaryDirectory() as raw:
@@ -88,13 +117,15 @@ class CodemapToolTests(unittest.TestCase):
     def test_public_names_reach_the_file_that_defines_them_behind_a_built_entry(self):
         with tempfile.TemporaryDirectory() as raw:
             repo=init_repo(Path(raw), {'package.json':'{"name":"kit","exports":{".":{"import":"./dist/index.mjs"},"./shapes/*":"./src/shapes/*.ts"}}',
-                'src/index.ts':'export {draw as paint} from "./draw";\nexport * from "./color";\nexport const VERSION = 1;\n',
-                'src/draw.ts':'import {mix} from "./color";\nimport three from "three";\nexport function draw() { return mix(three); }\n',
+                'src/index.ts':'export {draw as paint, place, type Pen} from "./draw";\nexport {Panel, usePanel} from "./panel";\nexport * from "./color";\nexport const VERSION = 1;\n',
+                'src/draw.ts':'import {mix} from "./color";\nimport three from "three";\nexport function draw() { return mix(three); }\nexport interface Pen { size: number }\nexport const place = (at: {\n  x: number;\n  y: number;\n}): number => at.x;\n',
                 'src/color.ts':'export const mix = (a: any) => a;\nexport const hue = 1;\n',
+                'src/panel.tsx':'export const Panel = memo(function Panel() { return <b />; });\nexport const usePanel = (size = 2): number => size;\n',
                 'src/shapes/box.ts':'export const box = 1;\n'})
             found=describe(live.live_analysis(repo, policy(repo)))
             names={item['name']:(item['file'], item['doors']) for item in found['surface']['names']}
             self.assertEqual(names['paint'], ('src/draw.ts',['.'])); self.assertEqual(names['hue'], ('src/color.ts',['.'])); self.assertEqual(names['box'], ('src/shapes/box.ts',['./shapes/box']))
+            self.assertEqual({item['name']:item['kind'] for item in found['surface']['names']}, {'paint':'function','place':'function','Pen':'type','Panel':'component','usePanel':'hook','mix':'function','hue':'value','VERSION':'value','box':'value'})
             self.assertEqual(found['surface']['outside']['src/draw.ts'], {'three'})
             self.assertEqual(page(found, None)[0], 'surface')
     def test_skill_pack_separates_what_is_read_run_and_never_named(self):

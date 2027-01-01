@@ -1,6 +1,6 @@
 ---
 name: code-map
-description: "Map a codebase when asked: an animated, explorable HTML picture chosen by what the project is (web app, game, Rust or desktop program, monorepo, library, skill pack), and a one-page code map for agents, both read from current source. Use for a code map, an architecture view, seeing how a repo fits together, following a request, a frame or a message between threads, or what breaks if a file changes. Not a standing step of other work, not geographic maps, not hand-drawn diagrams."
+description: "Map a codebase when asked: an animated, explorable HTML picture chosen by what the project is (web app, game, Rust or desktop program, monorepo, library, skill pack), and a one-page code map for agents, both read from current source. Use for a code map, an architecture view, seeing how a repo fits together, following a request, a frame or a message between threads, what breaks if a file changes, what no test covers, which files change together, import cycles, or which code nobody touches. Not a standing step of other work, not geographic maps, not hand-drawn diagrams."
 license: MIT
 ---
 
@@ -30,7 +30,16 @@ python <skill>/scripts/codemap_tool.py impact --repo <repo> --module <path>
 | `surface` | a public name down to everything it pulls in | package exports, `lib.rs` or a Python package |
 | `skills` | what a skill makes an agent read, in tokens | `SKILL.md` files and the files they name |
 
-A project can have evidence for several: `view` draws the strongest and lists the others, so pass `--kind` when the person asked about one of those. When none fits, `view` says so. Say that too, and offer `map` instead of drawing a generic diagram.
+Four more answer a question about any project:
+
+| `--kind` | Answers | Needs |
+| --- | --- | --- |
+| `night` | what do the tests reach, and what stays dark? | three files with tests |
+| `strata` | what is worked on now, and what has nobody touched? | 15 commits over more than two days |
+| `strings` | what changes together although no import says so? | three such pairs |
+| `knots` | which files import each other in a circle, and which imports untie them? | one circle |
+
+`view` draws what the project is and lists the other pictures it has evidence for. Pass `--kind` when the person's question is one of those; without a question, tell them which others exist. When none fits, `view` says so. Say that too, and offer `map` instead of drawing a generic diagram.
 
 ## A page for an agent
 
@@ -43,3 +52,5 @@ Open the lines these name before you answer. For one known symbol or a small rep
 ## Certainty
 
 Links come from source text. `(by name)` means the only function with that name, not a proven call. Functions passed in at runtime, registries and dynamic imports can be missing, so every list is a floor: when the answer has to be complete, also search the names it gives, and never call code dead because a list is empty. Requests and frames cover JavaScript and TypeScript; threads cover Rust, and a channel whose two ends cannot be matched is left out; tokens are bytes divided by four; imports, dependents and tests also cover Python, Go, Rust and C#.
+
+`night` follows imports: a lit file can be loaded by a test, which is not the same as being checked, and tests that work through a browser, a command or HTTP light nothing. `knots` leaves out lazy imports and Rust `mod` lines; its cuts are a small set that works, not proof of the smallest. `strings` shows the 48 strongest pairs. `strata` ignores a commit that touches more than half of the files.

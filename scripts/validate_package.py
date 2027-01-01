@@ -18,6 +18,8 @@ REQUIRED = [
     SKILL / "scripts" / "test_codemap_tool.py",
     SKILL / "views" / "shell.html",
     SKILL / "views" / "engine.js",
+    SKILL / "views" / "icons.js",
+    SKILL / "views" / "phosphor-LICENSE.txt",
     SKILL / "views" / "archivo.woff2",
     SKILL / "views" / "archivo-LICENSE.txt",
     ROOT / "LICENSE",

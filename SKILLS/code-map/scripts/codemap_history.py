@@ -18,7 +18,7 @@ def read(repo: Path, paths: set[str], cache: Path) -> dict[str, Any]:
     try:
         head = run_git(repo, "rev-parse", "HEAD").strip()
     except CodemapError:
-        return {"head": "", "commits": [], "files": {}, "pairs": []}
+        return {"head": "", "commits": [], "files": {}, "pairs": {}, "touches": {}}
     store = cache / (digest([str(repo), "history"]) + ".pickle")
     try:
         saved_head, commits = pickle.loads(store.read_bytes())
@@ -54,6 +54,7 @@ def summarize(head: str, commits: list[Any], paths: set[str]) -> dict[str, Any]:
     current = {path: path for path in paths}  # name in the past -> name today
     files: dict[str, dict[str, int]] = {}
     pairs: Counter[tuple[str, str]] = Counter()
+    touches: dict[str, list[int]] = defaultdict(list)
     volume = []
     for sha, stamp, subject, changes in commits:
         touched = []
@@ -70,11 +71,15 @@ def summarize(head: str, commits: list[Any], paths: set[str]) -> dict[str, Any]:
                 current[old] = today
             elif state == "A":
                 current.pop(new, None)
+        sweep = len(touched) > max(WIDE_COMMIT, len(paths) // 2)
+        for path in touched:
+            if not sweep or files[path]["born"] == stamp:
+                touches[path].append(stamp)
         if touched:
             volume.append((stamp, len(touched), sha, subject[:90]))
         if 2 <= len(touched) <= WIDE_COMMIT:
             pairs.update(combinations(sorted(set(touched)), 2))
-    return {"head": head, "commits": volume[::-1], "files": files, "pairs": pairs}
+    return {"head": head, "commits": volume[::-1], "files": files, "pairs": pairs, "touches": touches}
 
 
 def hidden_couplings(history: dict[str, Any], linked: set[tuple[str, str]], skip: Any, minimum: int = 5) -> list[tuple[str, str, int, float]]:

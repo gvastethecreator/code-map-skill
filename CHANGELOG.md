@@ -4,6 +4,10 @@
 
 - **Breaking:** the skill is now `code-map`, and it runs only when someone asks for it.
 - `view` writes one offline HTML picture chosen from what the project is: requests, a game frame, Rust threads, packages, public names or a skill pack. Each one follows, breaks and grows.
+- Four more pictures work on any project: `night` (what the tests reach), `strata` (what is touched and what is left), `strings` (files that change together with no import) and `knots` (import circles and the imports that untie them).
+- Every picture has a palette of its own. Files carry an icon for what they are and a colour for the area they belong to. Icons are from Phosphor (MIT).
+- The library picture reads what each public name is (function, component, hook, class, type or value). Re-exported types now count as public names, and a type no longer claims to pull in code.
+- Rust files named `tests.rs` now count as tests.
 - `map` prints a one-page map for agents. `trace` follows a route, table, file or game screen in both directions.
 - Rust crates of one workspace now resolve imports of each other, so `impact` crosses crates.
 

@@ -13,6 +13,7 @@ import codemap_loop
 from codemap_entries import closure, entries, imports_of
 from codemap_graph import Graph
 from codemap_inventory import changed_files
+from codemap_knots import knots
 from codemap_live import Analysis, cache_directory
 from codemap_model import is_test
 from codemap_packages import packages
@@ -94,6 +95,49 @@ def cycles(table: dict[str, set[str]]) -> list[list[str]]:
     return sorted(found, key=len, reverse=True)
 
 
+def lamps(analysis: Analysis, paths: list[str], uses: dict[tuple[str, str], bool]) -> dict[str, Any]:
+    """Each test file with the code it imports, straight or through test helpers, and everything that code loads."""
+    table: dict[str, set[str]] = defaultdict(set)
+    for (source, target), typed in uses.items():
+        if not typed:
+            table[source].add(target)
+    checks = [path for path in paths if is_test(path)]
+    helpers = {target for path in checks for target in table[path] if is_test(target)}
+    tests = {}
+    for path in checks:
+        if path in helpers:
+            continue
+        seen, queue = {path}, [path]
+        for item in queue:
+            for target in sorted(table[item]):
+                if target not in seen:
+                    seen.add(target)
+                    if is_test(target):
+                        queue.append(target)
+        aims = sorted(item for item in seen if not is_test(item))
+        if aims:
+            tests[path] = aims
+    # Rust keeps small tests inside the file they check: those light that file only.
+    own = {path for path in paths if path.endswith(".rs") and not is_test(path) and (b"#[test]" in analysis.parsed[path].raw or b"::test]" in analysis.parsed[path].raw)}
+    return {"tests": tests, "own": own, "lit": {path for path in closure(table, sorted({item for aims in tests.values() for item in aims})) if not is_test(path)} | own}
+
+
+def questions(project: dict[str, Any]) -> list[dict[str, Any]]:
+    """Pictures that ask something of any project, after the ones that show what it is."""
+    code = [path for path in project["paths"] if path not in project["is_test"]]
+    light, commits, found = project["lamps"], project["history"]["commits"], []
+    checks = len(light["tests"]) + len(light["own"])
+    if checks >= 3:
+        found.append(("night", f"{checks} files with tests, which can load {len(light['lit'])} of {len(code)} files"))
+    if len(commits) >= 15 and len(code) >= 10 and max(item[0] for item in commits) - min(item[0] for item in commits) > 2 * 86400:
+        found.append(("strata", f"{len(commits)} commits touched the files that exist today"))
+    if len(project["couplings"]) >= 3:
+        found.append(("strings", f"{len(project['couplings'])} pairs of files change together with no import between them"))
+    if project["knots"]:
+        found.append(("knots", f"{sum(len(item['files']) for item in project['knots'])} files import each other in {len(project['knots'])} circle{'s' if len(project['knots']) > 1 else ''}"))
+    return [{"kind": kind, "score": -1 - index, "why": why} for index, (kind, why) in enumerate(found)]
+
+
 def kinds(analysis: Analysis, web: dict[str, Any], game: dict[str, Any] | None, rust: dict[str, Any] | None, group: dict[str, Any] | None, library: dict[str, Any] | None, pack: dict[str, Any] | None) -> list[dict[str, Any]]:
     """What the project is, with the evidence. Strongest first."""
     externals = {node["id"].split(":", 2)[-1] for node in analysis.model["nodes"] if node["id"].startswith("external:javascript:")}
@@ -108,7 +152,7 @@ def kinds(analysis: Analysis, web: dict[str, Any], game: dict[str, Any] | None, 
     if web["requests"]:
         found.append({"kind": "requests", "score": joined + len(web["requests"]) * 0.25, "why": f"{len(web['requests'])} routes, {joined} called from this repository"})
     if rust and len(rust["lanes"]) >= 2:
-        found.append({"kind": "threads", "score": len(rust["talks"]) * 3 + len(rust["lanes"]) * 2, "why": f"Rust starts work off its main thread in {len(rust['lanes'])} places and passes {len(rust['talks'])} kinds of message"})
+        found.append({"kind": "threads", "score": len(rust["talks"]) * 3 + len(rust["lanes"]) * 2, "why": f"Rust starts work off its main thread in {len(rust['lanes'])} places and passes {len(rust['talks'])} kind{'s' * (len(rust['talks']) != 1)} of message"})
     if group and group["links"]:
         found.append({"kind": "packages", "score": len(group["members"]) * 2 + len(group["links"]), "why": f"{len(group['members'])} packages with {len(group['links'])} links between them"})
     if library:
@@ -147,7 +191,7 @@ def describe(analysis: Analysis) -> dict[str, Any]:
     group = packages(analysis, paths, uses, cycles)
     start = entries(analysis)
     loaded = closure(table, [item["path"] for item in start])
-    return {
+    project = {
         "name": repo.name, "head": history["head"], "built": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"),
         "dirty": [path for path in changed_files(repo) if path in known], "graph": graph,
         "kinds": kinds(analysis, web, game, rust, group, library, pack), "threads": rust, "packages": group, "surface": library, "skills": pack, "repo": repo, "paths": sorted(paths), "size": size, "area": home,
@@ -155,4 +199,7 @@ def describe(analysis: Analysis) -> dict[str, Any]:
         "scripts": manifest.get("scripts") or {}, "cycles": cycles({path: {item for item in table.get(path, ()) if item in known} for path in paths}),
         "couplings": codemap_history.hidden_couplings(history, set(uses), is_test), "web": web, "game": game,
         "coverage": model["coverage"], "is_test": {path for path in paths if is_test(path)},
+        "lamps": lamps(analysis, sorted(paths), uses), "knots": knots(model, {path for path in paths if not is_test(path)}, cycles),
     }
+    project["kinds"] += questions(project)
+    return project

@@ -17,6 +17,7 @@ VIEWS = Path(__file__).resolve().parent.parent / "views"
 KINDS = {
     "requests": "every request from screen to table", "loop": "one frame of the game", "threads": "what runs at once, and the messages between threads",
     "packages": "the packages in the order they build", "surface": "the public names and what each one pulls in", "skills": "what each skill makes an agent read",
+    "night": "what the tests light, and what stays dark", "strata": "what is worked on now, and what has been left to settle", "strings": "files that change together with no import between them", "knots": "files that import each other in a circle, and the imports that untie them",
 }
 
 
@@ -25,7 +26,7 @@ def choose(project: dict[str, Any], wanted: str | None) -> str:
     if wanted and wanted not in found:
         raise CodemapError(f"no evidence for the {wanted} view here; found: {', '.join(found) or 'nothing it can draw yet'}")
     if not found:
-        raise CodemapError("no picture fits this project: no routes, frame loop, Rust threads, group of packages, public entry points or skills were found. `map` still works")
+        raise CodemapError("no picture fits this project: no routes, frame loop, Rust threads, group of packages, public entry points or skills were found, and it has too few tests and commits for the others. `map` still works")
     return wanted or found[0]
 
 
@@ -156,9 +157,40 @@ def surface(project: dict[str, Any], number: dict[str, int]) -> dict[str, Any]:
     ground = {name: index for index, name in enumerate(outside)}
     door = {name: index for index, name in enumerate(found["doors"])}
     return {"package": found["package"], "doors": found["doors"], "outside": outside,
-            "names": [[item["name"], [door[name] for name in dict.fromkeys(item["doors"])], number[item["file"]], item["line"]] for item in found["names"] if item["file"] in number],
+            "names": [[item["name"], [door[name] for name in dict.fromkeys(item["doors"])], number[item["file"]], item["line"], item["kind"]] for item in found["names"] if item["file"] in number],
             "pulls": [[number[source], number[target]] for source, targets in found["runtime"].items() for target in sorted(targets) if source in number and target in number],
             "rests": [[number[path], ground[name]] for path, names in found["outside"].items() if path in number for name in sorted(names)]}
+
+
+def night(project: dict[str, Any], number: dict[str, int]) -> dict[str, Any]:
+    light, uses = project["lamps"], sorted(project["uses"])
+    kept = [pair for pair in uses if pair[0] in number and pair[1] in number]
+    return {"tests": [[path, [number[item] for item in aims]] for path, aims in sorted(light["tests"].items())], "own": sorted(number[path] for path in light["own"] if path in number),
+            "typed": [index for index, pair in enumerate(kept) if project["uses"][pair]]}
+
+
+def strata(project: dict[str, Any], number: dict[str, int]) -> dict[str, Any]:
+    touches = project["history"]["touches"]
+    times = sorted({stamp for path in number for stamp in touches.get(path, ())})
+    place = {stamp: index for index, stamp in enumerate(times)}
+    return {"times": times, "touches": [sorted({place[stamp] for stamp in touches.get(path, ())}) for path in number]}
+
+
+def strings(project: dict[str, Any], number: dict[str, int]) -> dict[str, Any]:
+    # A file that changes with everything, such as a translation, must not take every string.
+    pairs, taken = [], Counter()
+    for item in project["couplings"]:
+        if item[0] in number and item[1] in number and max(taken[item[0]], taken[item[1]]) < 5 and len(pairs) < 48:
+            pairs.append(item)
+            taken.update(item[:2])
+    ends = {path: number[path] for path in sorted({path for pair in pairs for path in pair[:2]})}
+    found = strata(project, ends)
+    return {"times": found["times"], "ends": list(ends.values()), "touches": found["touches"], "strings": [[number[left], number[right], count, round(share * 100)] for left, right, count, share in pairs]}
+
+
+def knots(project: dict[str, Any], number: dict[str, int]) -> dict[str, Any]:
+    return {"knots": [{"files": [[number[path], item["level"][path]] for path in item["files"]], "links": [[number[source], number[target]] for source, target in item["links"]], "left": item["left"],
+                       "cuts": [[number[source], number[target], line, [number[path] for path in way]] for source, target, line, way in item["cuts"]]} for item in project["knots"]]}
 
 
 def skills(project: dict[str, Any]) -> dict[str, Any]:
@@ -180,7 +212,7 @@ def skills(project: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-FILL = {"requests": requests, "loop": loop, "threads": threads, "packages": packages, "surface": surface}
+FILL = {"requests": requests, "loop": loop, "threads": threads, "packages": packages, "surface": surface, "night": night, "strata": strata, "strings": strings, "knots": knots}
 
 
 def page(project: dict[str, Any], wanted: str | None) -> tuple[str, str]:
@@ -190,7 +222,7 @@ def page(project: dict[str, Any], wanted: str | None) -> tuple[str, str]:
     parts = {
         "{{TITLE}}": project["name"].replace("&", "&amp;").replace("<", "&lt;"),
         "{{FONT}}": base64.b64encode((VIEWS / "archivo.woff2").read_bytes()).decode(),
-        "{{ENGINE}}": (VIEWS / "engine.js").read_text(encoding="utf-8"),
+        "{{ENGINE}}": "\n".join((VIEWS / name).read_text(encoding="utf-8") for name in ("icons.js", "engine.js")),
         "{{VIEW}}": (VIEWS / (kind + ".js")).read_text(encoding="utf-8"),
         "{{DATA}}": payload,
     }

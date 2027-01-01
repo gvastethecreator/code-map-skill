@@ -37,6 +37,7 @@ class Parsed:
     gaps: list[dict[str, Any]] = field(default_factory=list)
     bindings: dict[str, tuple[str, str]] = field(default_factory=dict)
     reexports: dict[str, tuple[str, str]] = field(default_factory=dict)
+    type_reexports: dict[str, tuple[str, str]] = field(default_factory=dict)  # public names, never followed as calls
     star_exports: list[str] = field(default_factory=list)
     package: str = ""
     namespaces: set[str] = field(default_factory=set)
@@ -181,10 +182,14 @@ def parse_javascript(parsed: Parsed, root: Any) -> None:
         location = tree_location(parsed, node, kind="import")
         type_only = text(node, raw).lstrip().startswith(("import type ", "export type "))
         parsed.imports.append({"specifier": specifier, "location": location, "type_only": type_only})
+        clauses = [item for item in node.named_children if item.type == "export_clause"]
+        for entry in (item for clause in clauses for item in clause.named_children):
+            name = entry.child_by_field_name("name")
+            if name and (type_only or text(entry, raw).startswith("type ")):
+                parsed.type_reexports[text(entry.child_by_field_name("alias") or name, raw)] = (specifier, text(name, raw))
         if type_only:
             continue
         if node.type == "export_statement":
-            clauses = [item for item in node.named_children if item.type == "export_clause"]
             namespace = next((item for item in node.named_children if item.type == "namespace_export"), None)
             if namespace:
                 identifier = next((item for item in namespace.named_children if item.type in {"identifier", "string"}), None)

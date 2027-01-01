@@ -8,11 +8,16 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/gvastethecreator/code-map-skill?style=flat-square" /></a>
 </p>
 
-![A library: its public names as bars, and under one of them the forty files it pulls in](assets/library.png)
+![A library as a city at night: towers are files in the colour of their area, lit windows are the tests that can load them, and the named dark towers are the ones no test was found to load](assets/night.png)
 
-![A skill pack: one reference file selected, with the 28 files that depend on it in red](assets/skill-pack.png)
-
-![A Rust program: the main thread as a row of files, and one of its threads lit with the files it runs](assets/rust.png)
+<p align="center">
+  <img src="assets/knots.png" width="49%" alt="Three Rust files that import each other in a circle, drawn as a knotted rope, with scissors over an import to cut" />
+  <img src="assets/strata.png" width="49%" alt="The files of a skill pack as stones in layers of ground, the last ones touched on top" />
+  <img src="assets/library.png" width="49%" alt="A library: its public names as bars over a violet sea, and under one of them the forty files it pulls in" />
+  <img src="assets/skill-pack.png" width="49%" alt="A skill pack to scale in tokens: metal for what is always read, paper for what is read on demand, green contacts for what only runs" />
+  <img src="assets/rust.png" width="49%" alt="A Rust program: the main thread as a row of files, the other threads hanging under it, and the one being followed lit up" />
+  <img src="assets/packages.png" width="49%" alt="A workspace: every package as a sphere full of its files, joined in the order they build" />
+</p>
 
 ## The picture depends on the project
 
@@ -27,7 +32,16 @@
 | Library | Public names above the waterline, the code each one pulls in below it |
 | Skill pack | What each skill makes an agent read, to scale in tokens |
 
-Each one answers three questions: **Follow** one thing from start to end, **Break** a file and watch what it reaches, **Grow** the project from its first commit. Search, click, zoom or use the arrow keys.
+Four more answer a question about any project. Ask for one with `--kind`:
+
+| `--kind` | You see |
+| --- | --- |
+| `night` | The files as a city, lit by the tests that can load them. What stays dark, no test was found to load |
+| `strata` | The files as layers of stone. What was touched last lies on top, what nobody touches sinks |
+| `strings` | Pairs of files that change together with no import between them, plucked at every shared commit |
+| `knots` | Files that import each other in a circle, as a rope. Cut the marked imports and it falls into a line |
+
+Every picture answers three questions: **Follow** one thing from start to end, **Break** a file and watch what it reaches, **Grow** the project from its first commit. Colours tell the parts of the project apart and icons say what each thing is. Search, click, zoom or use the arrow keys.
 
 ## Install
 
@@ -59,7 +73,7 @@ Nothing is written in the repository unless you give a path inside it. The first
 
 Links come from source text, not from running the program. Dynamic imports, registries and functions passed in at runtime can be missing, so an empty list never proves that code is dead.
 
-Requests and frames are read from JavaScript and TypeScript, threads from Rust. Imports, dependents and tests also cover Python, Go and C#. A project without evidence for any picture gets a message that says so, not a generic diagram.
+Requests and frames are read from JavaScript and TypeScript, threads from Rust. Imports, dependents and tests also cover Python, Go and C#. A lit tower means that a test can load the file, not that it checks it. A project without evidence for any picture gets a message that says so, not a generic diagram.
 
 ## Work on it
 
@@ -72,4 +86,4 @@ python -B -m unittest SKILLS/code-map/scripts/test_codemap_tool.py
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The page font is [Archivo](SKILLS/code-map/views/archivo-LICENSE.txt), under the SIL Open Font License.
+MIT. See [LICENSE](LICENSE). The page font is [Archivo](SKILLS/code-map/views/archivo-LICENSE.txt), under the SIL Open Font License. The icons are from [Phosphor](SKILLS/code-map/views/phosphor-LICENSE.txt), under the MIT License.
