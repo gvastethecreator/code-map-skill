@@ -10,6 +10,7 @@
 - Rust files named `tests.rs` now count as tests.
 - `map` prints a one-page map for agents. `trace` follows a route, table, file or game screen in both directions.
 - Rust crates of one workspace now resolve imports of each other, so `impact` crosses crates.
+- New site at https://code-map.gvaste.dev/. The old address leads there.
 
 - **Breaking:** the skill is now a live impact query only. Saved maps and the HTML view are removed, with no replacement: `status`, `build`, `publish`, `recover`, `validate`, `markdown`, `render`, `lock` and `diff`, `generate_drive_maps.py`, `verify_codemap_browser.cjs`, the HTML template, the examples gallery and `docs/codemap/config.json` support are gone. Existing `docs/codemap/` folders are ignored and can be deleted.
 - `impact` takes `--scope`, `--exclude` and `--inventory` directly, replacing the scope settings that lived in `config.json`.

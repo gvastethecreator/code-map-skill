@@ -2,6 +2,8 @@
 
 > An [Agent Skills](https://agentskills.io/) package that turns a repository into an animated picture you can explore, and a one-page map an agent can use. Both come from current source, when you ask.
 
+[See it on real projects](https://code-map.gvaste.dev/) or [read it in Spanish](https://code-map.gvaste.dev/es/).
+
 <p align="center">
   <a href="https://github.com/gvastethecreator/code-map-skill/actions/workflows/validate.yml"><img alt="Validation status" src="https://img.shields.io/github/actions/workflow/status/gvastethecreator/code-map-skill/validate.yml?branch=main&label=validate&style=flat-square" /></a>
   <a href="https://agentskills.io/"><img alt="Agent Skills compatible" src="https://img.shields.io/badge/Agent_Skills-compatible-111111?style=flat-square" /></a>

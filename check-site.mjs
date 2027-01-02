@@ -1,25 +1,15 @@
-// Run with Node before publishing the site.
+// Run with Node before publishing: every page at the old address leads to the new site.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = file => readFileSync(new URL("./docs/" + file, import.meta.url), "utf8");
-const en = read("index.html");
-const es = read("es/index.html");
-const root = en.match(/rel="canonical" href="([^"]+)"/)[1];
-for (const [lang, html, url] of [["en", en, root], ["es", es, root + "es/"]]) {
+const home = "https://code-map.gvaste.dev/";
+for (const [file, lang, url] of [["index.html", "en", home], ["404.html", "en", home], ["es/index.html", "es", home + "es/"]]) {
+  const html = readFileSync(new URL("./docs/" + file, import.meta.url), "utf8");
   for (const token of [
     '<html lang="' + lang + '"',
+    'http-equiv="refresh" content="0; url=' + url + '"',
     'rel="canonical" href="' + url + '"',
     'property="og:url" content="' + url + '"',
-    'hreflang="en" href="' + root + '"',
-    'hreflang="es" href="' + root + 'es/"',
-    'hreflang="x-default" href="' + root + '"',
-    'data-language="en"', 'data-language="es"',
-  ]) assert.ok(html.includes(token), lang + " missing " + token);
-  assert.match(html, /name="description" content="[^"]+"/);
+    '<a href="' + url + '"',
+  ]) assert.ok(html.includes(token), file + " missing " + token);
 }
-assert.notEqual(en.match(/name="description" content="([^"]+)/)[1],
-                es.match(/name="description" content="([^"]+)/)[1]);
-const structure = html => html.split(/<body\b/)[1].replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
-  .match(/<\w+|\b(?:alt|aria-label|placeholder|title)="/g);
-assert.deepEqual(structure(es), structure(en), "Check both translations and accessible labels");
